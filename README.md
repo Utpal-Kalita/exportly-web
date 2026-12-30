@@ -1,57 +1,84 @@
 # Exportly web
 
-Paste a ChatGPT share link, download the conversation as Markdown, PDF or Word.
+Turns a ChatGPT conversation into a PDF, a Word document or Markdown. The documents are made in the browser.
 
 Live: **https://exportly.pages.dev**
 
-A Cloudflare Pages project: a static page plus one advanced-mode worker. No dependencies, no database, no storage. The conversation is fetched, converted in memory and returned to the browser.
+A Cloudflare Pages project: static files plus one small worker. No database, no storage, no accounts.
+
+## How it works
+
+```
+share link ─ worker ─┐
+pasted text ─────────┴─ conversation ─ document model ─┬─ HTML ─ browser typesets it ─ placed pages ─┬─ PDF
+                                                       │                                             └─ preview
+                                                       ├─ Word
+                                                       └─ Markdown
+```
+
+- **One model.** `src/document/` parses messages into blocks and inline tokens. Every format renders from it.
+- **One page list.** The browser lays the document out in a hidden frame that cannot run scripts. `pages.js` divides the result into pages. The PDF and the preview draw that same list, so the preview is the exported page.
+- **One set of styles.** `themes.js` holds the six styles, used by the PDF, the Word file and the previews.
+- **The server** only does what other sites do not allow a browser to do: `POST /api/import` reads a share link and `POST /api/image` fetches a picture whose host refuses direct access. It stores nothing. Pasted text is never sent.
 
 ## Layout
 
 ```
-public/index.html        the page: paste a link or text, pick a format, download
-public/_worker.js        generated: the worker that serves /api/preview, /api/export and the assets
-public/exportly-1.0.0.zip  the Chrome extension build
-functions/api/preview.js  POST /api/preview -> parsed conversation + Markdown
-functions/api/export.js   POST /api/export  -> the file (md | pdf | docx)
-functions/_lib/convert.js   share fetch, Markdown blocks, PDF writer, DOCX writer
-functions/_lib/inline.js    inline Markdown and maths -> tokens for the PDF and DOCX writers
-functions/_lib/omml.js      LaTeX -> Office Math, so Word shows real equations
-functions/_lib/mathpdf.js   maths layout for the PDF: stacked fractions, scripts, radicals
-functions/_lib/pdfpen.js    PDF text: font choice per character, measuring, embedding
-functions/_lib/ttf.js       TrueType subsetter
-functions/_lib/fontdata.js  generated: DejaVu Sans (Bitstream Vera licence) and Noto Emoji (OFL 1.1) subsets
-tools/worker-entry.js       the worker's router
-tools/build-worker.mjs      bundles the modules into public/_worker.js
-tools/build-font.mjs        rebuilds the font subsets
-test/                       tests, run against the built worker
+public/index.html            the page and the tool
+public/_worker.js            generated from functions/
+public/assets/app/           generated from src/
+public/assets/doc/           document fonts and KaTeX (see the licences there)
+public/assets/site/          the page's own style, font and pictures
+src/app.js                   import, choices, preview, export
+src/plan.js                  free or Pro
+src/images.js                limits and checks for pictures, shared with the worker
+src/document/                Markdown, maths, code, model, themes
+src/formats/index.js         the list of formats; a new one is an entry here and a renderer
+src/formats/                 html, pdf-layout, pages, pdf, docx, markdown, ttf, zip
+functions/_lib/import.js     share link -> conversation
+tools/                       build, development server, samples, fonts, pictures
+test/fixtures/conversation.md  the test conversation (made up for testing)
+samples/                     that conversation, exported in every style
 ```
 
 ## Develop
 
-Edit `functions/` or `tools/worker-entry.js`, never `public/_worker.js`. Needs only Node 22; there is nothing to install.
+Node 22.
 
 ```
-npm run build   # regenerate public/_worker.js; commit it with the source
-npm test        # fails if the bundle is out of date, then runs the tests
+npm install
+npm start            # http://127.0.0.1:8788
+npm run build        # rebuild public/_worker.js and public/assets/app; commit them
+npm test             # fails if the build is out of date; browser tests need Playwright
+node tools/sample.mjs          # regenerate samples/ (Playwright)
+node tools/build-pictures.mjs  # regenerate the page's pictures from real exports (Playwright)
 ```
+
+After a change to a style or a renderer, regenerate the samples and the pictures, and look at them.
+
+## "Made with Exportly"
+
+Each page of a PDF has this line in its footer, linked to the site. Text and address are `ATTRIBUTION` in `themes.js`, and each style sets its size. It is placed with the page number, apart from the document's content.
+
+Pro users get a checkbox to remove it. There are no accounts or payments yet, so every visitor is on the free plan: an account system switches Pro on by serving `<html data-plan="pro">`. As PDFs are made in the browser, someone who edits the page can remove the line too.
 
 ## Share links
 
 - `chatgpt.com/share/<id>` reads `https://chatgpt.com/backend-api/share/<id>`.
-- `chatgpt.com/s/t_<hash>` reads `https://chatgpt.com/backend-api/share/post/<id>`: a shared post, whose `attachments[].messages[]` are the turns. Its widget markup (`<box>`, `<row>`, `<badge>`, `<AsyncImage/>`) is stripped and its text kept.
-- A private `/c/` link, a dead link, the wrong host or plain junk each get one plain sentence, never a raw error.
+- `chatgpt.com/s/t_<hash>` reads `https://chatgpt.com/backend-api/share/post/<id>`: a shared post, whose `attachments[].messages[]` are the turns.
+- A private `/c/` link, a dead link, the wrong host or plain junk each get one plain sentence.
 
-Both endpoints are undocumented. If OpenAI changes them, `functions/_lib/convert.js` is the only place to update.
+Both endpoints are undocumented. If OpenAI changes them, `functions/_lib/import.js` is the only place to update.
+
+## Limits
+
+- 3 million characters; 80 pictures of up to 8 MB each, 60 MB together.
+- Shared links do not give access to pictures uploaded to or made in ChatGPT. The document says where one is missing.
+- WebP pictures are not part of the Word format; the Word file says where one was.
+- In a PDF, scripts whose letters join or stack (Arabic, Hindi, Thai) are drawn as sharp pictures with selectable text beneath.
+- Word paginates by itself, so page breaks can differ slightly from the PDF.
+- Exporting needs a current browser (`CompressionStream`). Tested in Chromium only.
 
 ## Deploy
 
-Cloudflare dashboard -> Workers & Pages -> `exportly` -> Create deployment -> upload the built output. Or `npx wrangler pages deploy public --project-name exportly`. The advanced-mode `_worker.js` must be inside the uploaded folder; a `functions/` directory alone is not enough with the dashboard upload, which treats it as static files. No compatibility flags are needed.
-
-## Maths
-
-Markdown keeps the original LaTeX. Word gets Office Math (stacked fractions, `m:sSup`/`m:sSub`, `m:nary` integrals). The PDF gets a small layout engine using TeX constants, so text stays selectable.
-
-## PDF fonts
-
-Each PDF embeds only the glyphs it uses. Latin, Greek, Cyrillic, symbols and monochrome emoji are embedded. Chinese, Japanese and Korean are drawn with the PDF reader's own fonts. Scripts that need shaping (Arabic, Hebrew, Devanagari, Thai and others) come out as `?` in the PDF; Word and Markdown keep them.
+`npx wrangler pages deploy public --project-name exportly`, or upload `public/` in the Cloudflare dashboard (Workers & Pages -> `exportly` -> Create deployment). `_worker.js` must be inside the uploaded folder. No compatibility flags are needed.

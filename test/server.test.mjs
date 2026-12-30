@@ -1,0 +1,105 @@
+import test, { afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../public/_worker.js';
+import { docFromPostShare, docFromShare } from '../functions/_lib/import.js';
+import { LIMITS, checkImageUrl, inspectImage } from '../src/images.js';
+
+const realFetch = globalThis.fetch;
+afterEach(() => { globalThis.fetch = realFetch; });
+const post = (path, body, headers = {}) => worker.fetch(new Request('https://x' + path, { method: 'POST', headers, body: typeof body === 'string' ? body : JSON.stringify(body) }), {});
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+const node = (role, parts, more = {}) => ({ message: { author: { role }, content: { content_type: 'text', parts }, ...more } });
+
+test('a share link becomes a conversation', async () => {
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), 'https://chatgpt.com/backend-api/share/6a55a5a4-9e00');
+    return Response.json({ title: 'T', mapping: { a: { ...node('user', ['Hi']), children: ['b'] }, b: { ...node('assistant', ['**Yes**']), parent: 'a' } } });
+  };
+  const response = await post('/api/import', { url: 'https://chatgpt.com/share/6a55a5a4-9e00' });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.deepEqual((await response.json()).messages, [{ role: 'user', text: 'Hi' }, { role: 'assistant', text: '**Yes**' }]);
+});
+
+test('links that cannot be read get a clear answer and are not fetched', async () => {
+  globalThis.fetch = async () => { throw new Error('must not fetch'); };
+  for (const [url, words] of [['https://chatgpt.com/c/6a55a5a4-9e00', /private/], ['https://evil.example/share/6a55a5a4-9e00', /share link/], ['', /share link/], ['http://169.254.169.254/', /share link/]]) {
+    const response = await post('/api/import', { url });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).error, words);
+  }
+  globalThis.fetch = async () => new Response('', { status: 404 });
+  const gone = await post('/api/import', { url: 'https://chatgpt.com/share/6a55a5a4-9e00' });
+  assert.equal(gone.status, 404);
+  assert.match((await gone.json()).error, /deleted/);
+});
+
+test('malformed requests and other sites are refused', async () => {
+  assert.equal((await post('/api/import', 'not json')).status, 400);
+  assert.equal((await post('/api/import', 'null')).status, 400);
+  assert.equal((await post('/api/image', { url: 'https://e.org/a.png' }, { 'sec-fetch-site': 'cross-site' })).status, 403);
+  assert.equal((await worker.fetch(new Request('https://x/api/image'), {})).status, 405);
+});
+
+test('internal and disguised addresses are refused', () => {
+  for (const url of ['http://e.org/a', 'https://127.0.0.1/a', 'https://2130706433/', 'https://0x7f.1/', 'https://[::1]/', 'https://localhost/', 'https://a.localhost/', 'https://e.org:8443/', 'https://u:p@e.org/',
+    'https://printer.local/', 'https://metadata.google.internal/', 'https://127.0.0.1.nip.io/', 'https://intranet/', 'file:///etc/passwd', 'https://localhost./', 'https://１２７.0.0.1/']) assert.equal(checkImageUrl(url), null, url);
+  assert.ok(checkImageUrl('https://images.example.org/a.png?x=1'));
+});
+
+test('a redirect to an internal address is not followed', async () => {
+  const seen = [];
+  globalThis.fetch = async (url) => { seen.push(String(url)); return new Response(null, { status: 302, headers: { location: 'https://169.254.169.254/latest' } }); };
+  assert.equal((await post('/api/image', { url: 'https://e.org/a.png' })).status, 400);
+  assert.deepEqual(seen, ['https://e.org/a.png']);
+});
+
+test('only real pictures within the limits pass', async () => {
+  globalThis.fetch = async () => new Response(png, { headers: { 'content-type': 'text/html' } });
+  const good = await post('/api/image', { url: 'https://e.org/a' });
+  assert.equal(good.headers.get('content-type'), 'image/png');
+  globalThis.fetch = async () => new Response('<svg onload="x"/>'.padEnd(100));
+  assert.equal((await post('/api/image', { url: 'https://e.org/a' })).status, 415);
+  globalThis.fetch = async () => new Response(new Uint8Array(LIMITS.bytes + 1));
+  assert.equal((await post('/api/image', { url: 'https://e.org/a' })).status, 413);
+  const bomb = Buffer.from(png);
+  bomb.writeUInt32BE(100000, 16);
+  bomb.writeUInt32BE(100000, 20);
+  assert.equal(inspectImage(bomb), null);
+});
+
+test('a bug does not leak details', async () => {
+  const log = console.error;
+  console.error = () => {};
+  globalThis.fetch = async () => Response.json({ mapping: { a: null }, linear_conversation: 5 });
+  const response = await post('/api/import', { url: 'https://chatgpt.com/share/6a55a5a4-9e00' });
+  console.error = log;
+  assert.ok(response.status >= 400);
+  assert.doesNotMatch(await response.text(), /TypeError|undefined|at /);
+});
+
+test('missing pictures, files and steps are named', () => {
+  const { messages, notices } = docFromShare({ title: 'T', mapping: {
+    a: { ...node('user', [{ content_type: 'image_asset_pointer' }, 'What is this?'], { metadata: { attachments: [{ name: 'cat.png' }] } }), children: ['b'] },
+    b: { ...node('assistant', ['search()'], { recipient: 'web' }), parent: 'a', children: ['c'] },
+    c: { ...node('assistant', ['A cat.']), parent: 'b' }
+  } }, 'x');
+  assert.match(messages[0].text, /Attached file, not included: cat\.png.*Image not included.*What is this\?/s);
+  assert.equal(messages[1].text, 'A cat.');
+  assert.equal(notices.length, 1);
+});
+
+test('shared posts keep inline code, comparisons, list nesting and pictures', () => {
+  const { messages } = docFromPostShare({ post: { text: 'T', attachments: [{ messages: [node('assistant', ['Use `<div>` here\n- a\n  - b']).message, node('assistant', ['<box>\n<AsyncImage src="https://e.org/a.png" alt="A"/>\n</box>']).message] }] } });
+  assert.match(messages[0].text, /^Use `<div>` here\n- a\n {2}- b\n\n!\[A\]\(https:\/\/e\.org\/a\.png\)$/);
+});
+
+test('citation markers are removed, named entities keep their name', () => {
+  const text = 'Whales sing. \ue200cite\ue202turn0search4\ue202turn0news2\ue201 See \ue200entity\ue202["company","SAGE","publisher"]\ue201 now.';
+  assert.equal(docFromShare({ mapping: { a: node('assistant', [text]) } }, 'x').messages[0].text, 'Whales sing. See SAGE now.');
+});
+
+test('the worker does not need Node compatibility', async () => {
+  const { readFile } = await import('node:fs/promises');
+  assert.doesNotMatch(await readFile(new URL('../public/_worker.js', import.meta.url), 'utf8'), /\bBuffer\b|\bprocess\./);
+});

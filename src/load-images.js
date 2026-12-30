@@ -1,0 +1,48 @@
+/* Fetches a document's pictures once, on import; exporting then needs no network.
+ * Directly from the browser where the host allows it, otherwise through /api/image. */
+import { LIMITS, checkImageUrl, inspectImage, readLimited } from './images.js';
+
+export async function loadImages(sources, { direct = true } = {}) {
+  const images = new Map();
+  let total = 0;
+  const queue = [...sources];
+  const next = async () => {
+    for (let src = queue.shift(); src !== undefined; src = queue.shift()) {
+      if (images.size >= LIMITS.count) { images.set(src, { error: `Only the first ${LIMITS.count} pictures are loaded.` }); continue; }
+      images.set(src, { error: 'It could not be loaded.' }); // holds its place while loading
+      const found = await loadOne(src, direct);
+      total += found.bytes ? found.bytes.length : 0;
+      if (total > LIMITS.total) { images.set(src, { error: 'The pictures in this conversation are too large together.' }); continue; }
+      images.set(src, found.bytes ? { ...found, url: URL.createObjectURL(new Blob([found.bytes], { type: found.type })) } : found);
+    }
+  };
+  await Promise.all(Array.from({ length: 6 }, next));
+  return images;
+}
+
+async function loadOne(src, direct) {
+  try {
+    if (/^data:image\/(png|jpeg|gif|webp);base64,/i.test(src)) {
+      if (src.length > LIMITS.bytes * 1.4) return { error: 'It is larger than 8 MB.' };
+      return accept(Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (ch) => ch.charCodeAt(0)));
+    }
+    if (!checkImageUrl(src)) return { error: 'Its address is not a public web address.' };
+    if (direct) {
+      try {
+        const response = await fetch(src, { mode: 'cors', credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(10000) });
+        if (response.ok) return accept(await readLimited(response));
+      } catch (err) { /* no direct access: ask the server */ }
+    }
+    const response = await fetch('/api/image', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: src }), signal: AbortSignal.timeout(20000) });
+    if (!response.ok) return { error: (await response.json()).error };
+    return accept(await readLimited(response));
+  } catch (err) {
+    return { error: 'It could not be loaded.' };
+  }
+}
+
+function accept(bytes) {
+  if (!bytes) return { error: 'It is larger than 8 MB.' };
+  const image = inspectImage(bytes);
+  return image ? { ...image, bytes } : { error: 'It is not a PNG, JPEG, GIF or WebP picture.' };
+}

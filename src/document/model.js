@@ -1,0 +1,128 @@
+/* The document model every format renders from.
+ *
+ *   { title, source, exportedAt, language, rtl, theme, attribution, messages, turns: [{ role, blocks }], images, notices }
+ *
+ * Blocks and inline tokens are described in markdown.js and inline.js.
+ * `images` maps an image's src to { bytes, type, width, height } or { error }. */
+import { parseMarkdown, parseTyped } from './markdown.js';
+import { mathWidth, readMath } from './math.js';
+import { THEMES } from './themes.js';
+
+export function buildModel({ title, source, messages, exportedAt = new Date(), images = new Map(), notices = [], theme = THEMES.minimal, attribution = true }) {
+  const turns = messages.map(({ role, text }) => ({ role, blocks: role === 'user' ? parseTyped(text) : parseMarkdown(text) }))
+    .filter((turn) => turn.blocks.length);
+  const model = { title, source, exportedAt, messages, turns, images, theme, attribution, notices: [...notices] };
+  const text = title + messages.map((message) => message.text).join('\n');
+  model.language = detectLanguage(text);
+  model.rtl = isRtl(text.replace(/[^\p{L}]/gu, '').slice(0, 400));
+
+  let broken = 0;
+  visit(model, (node) => {
+    if (node.type === 'math' && readMath(node.tex, true).error) broken++;
+    if (node.math !== undefined && readMath(node.math, false).error) broken++;
+  });
+  if (broken) model.notices.push(`${count(broken, 'equation')} could not be typeset and ${broken === 1 ? 'is' : 'are'} shown as LaTeX source.`);
+  const missing = imageSources(model).filter((src) => !images.get(src) || images.get(src).error);
+  if (missing.length) model.notices.push(`${count(missing.length, 'image')} could not be loaded. The document names ${missing.length === 1 ? 'it' : 'them'} and says why.`);
+  return model;
+}
+
+export const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+
+/* Calls fn for every block and every inline token. */
+export function visit(model, fn) {
+  const tokens = (list) => list.forEach(fn);
+  const blocks = (list) => list.forEach((block) => {
+    fn(block);
+    if (block.inline) tokens(block.inline);
+    if (block.blocks) blocks(block.blocks);
+    if (block.items) block.items.forEach((item) => blocks(item.blocks));
+    if (block.head) [block.head, ...block.rows].forEach((row) => row.forEach(tokens));
+  });
+  model.turns.forEach((turn) => blocks(turn.blocks));
+}
+
+export function imageSources(model) {
+  const found = new Set();
+  visit(model, (node) => {
+    if (node.type === 'image') found.add(node.src);
+    if (node.image) found.add(node.image.src);
+  });
+  return [...found];
+}
+
+/* Only Chinese, Japanese and Korean matter here: they share characters but not letterforms. */
+function detectLanguage(text) {
+  if (/[\u3040-\u30ff]/.test(text)) return 'ja';
+  if (/[\uac00-\ud7af]/.test(text)) return 'ko';
+  if ((text.match(/\p{Script=Han}/gu) || []).length > 10) return 'zh-Hans';
+  return null;
+}
+
+export const isRtl = (text) => (text.match(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/g) || []).length > text.length / 2 && text.length > 0;
+export const inlineText = (tokens) => tokens.map((token) => token.text ?? token.math ?? token.image?.alt ?? '').join('');
+
+export const blockIsRtl = (tokens) => {
+  const first = /\p{L}/u.exec(inlineText(tokens));
+  return Boolean(first && isRtl(first[0]));
+};
+
+/* Generous widths in em: a column a little too wide is better than a broken word. */
+const charWidth = (ch) => (/[ilj.,:;'|!()[\]]/.test(ch) ? 0.36 : /[mwMW@%]/.test(ch) ? 0.95 : /[A-Z0-9+=<>]/.test(ch) ? 0.68 : /[\u2e80-\u9fff\uac00-\ud7af\uff00-\uff60]/.test(ch) ? 1 : 0.59);
+const textWidth = (text) => [...text].reduce((sum, ch) => sum + charWidth(ch), 0);
+
+/* Column shares (summing to 1), cell padding and a type scale, so that a table always fits the
+   page: short columns keep their words whole, long ones take the space left. */
+export function tableLayout(table, theme, available = theme.page.content) {
+  const size = theme.size.table;
+  const rows = [table.head, ...table.rows];
+  const columns = table.head.map((_, c) => {
+    let word = 1;
+    let full = 1;
+    for (const row of rows) {
+      const weight = row === table.head ? 1.08 : 1;
+      let line = 0;
+      for (const token of row[c]) {
+        if (token.math !== undefined) { const w = mathWidth(token.math) * 1.15; word = Math.max(word, w); line += w; continue; }
+        if (token.image) { word = Math.max(word, 8); line += 12; continue; }
+        const measure = (text) => (token.code ? [...text].length * 0.56 + 0.6 : textWidth(text) * (token.bold ? 1.08 : weight));
+        for (const part of token.text.split(/\s+|(?<=\w)[/-]/)) {
+          const cjk = (part.match(/[\u2e80-\u9fff\uac00-\ud7af]/g) || []).length;
+          word = Math.max(word, cjk ? 3 : Math.min(measure(part), 15));
+        }
+        line += measure(token.text);
+      }
+      full = Math.max(full, line);
+    }
+    return { word, full: Math.max(word, Math.min(full, 60)) };
+  });
+  let side = 6.5; // cell padding, given up before the type size
+  let padding = side * 2 + 1.5;
+  const need = (key, scale) => columns.reduce((sum, column) => sum + column[key] * size * scale + padding, 0);
+  let scale = 1;
+  if (need('word', 1) > available) { side = 3.5; padding = side * 2 + 1.5; }
+  while (scale > 0.7 && need('word', scale) > available) scale -= 0.04;
+  const least = columns.map((column) => column.word * size * scale + padding);
+  const spare = available - least.reduce((a, b) => a + b, 0);
+  let widths;
+  if (spare < 0) widths = least.map((w) => Math.min(w, (available / columns.length) * 1.6)); // too many columns: words will break
+  else {
+    const wants = columns.map((column) => (column.full - column.word) * size * scale);
+    const total = wants.reduce((a, b) => a + b, 0);
+    widths = least.map((w, c) => w + spare * (total > spare ? wants[c] / total : 0));
+    if (total <= spare) { // everything fits on one line: share the rest in proportion
+      const natural = least.map((w, c) => w + wants[c]);
+      const sum = natural.reduce((a, b) => a + b, 0);
+      widths = natural.map((w) => (w * available) / sum);
+    }
+  }
+  const sum = widths.reduce((a, b) => a + b, 0);
+  return { shares: widths.map((w) => w / sum), scale, side };
+}
+
+export function formatDate(date) {
+  return new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long', year: 'numeric' }).format(date);
+}
+
+export const missingImageText = (block, image) =>
+  `Image not included${block.alt ? `: ${block.alt}` : ''}. ${(image && image.error) || 'It could not be loaded.'}`;

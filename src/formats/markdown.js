@@ -1,0 +1,32 @@
+/* Messages -> Markdown. ChatGPT already writes Markdown, so its text is kept as it is. */
+import { closesFence } from '../document/markdown.js';
+
+/* A person's message as a Markdown quote, keeping its lines, indentation and code. */
+function quoteUser(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length === 1) return '> **You:** ' + lines[0];
+  let fence = null;
+  const quoted = lines.map((line, i) => {
+    const marker = line.match(/^\s*(`{3,}|~{3,})/);
+    const inCode = Boolean(fence || marker);
+    if (fence) { if (closesFence(line, fence)) fence = null; }
+    else if (marker) fence = marker[1];
+    const breaks = !inCode && line.trim() && (lines[i + 1] || '').trim();
+    return ('> ' + (inCode ? line : line.trimEnd()) + (breaks ? '  ' : '')).replace(/^> $/, '>');
+  });
+  return ['> **You:**', '>', ...quoted].join('\n');
+}
+
+export function renderMarkdown({ title, source, messages, exportedAt }) {
+  const stamp = exportedAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
+  const out = [`# ${title}`, '', `_Exported from ChatGPT on ${stamp} · ${source}_`, ''];
+  messages.forEach((turn) => {
+    if (turn.role === 'user') {
+      out.push(quoteUser(turn.text));
+    } else {
+      out.push(turn.text.trim());
+    }
+    out.push('', '---', '');
+  });
+  return out.join('\n').trim() + '\n';
+}
