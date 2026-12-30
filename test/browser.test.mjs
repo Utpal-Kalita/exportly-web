@@ -350,6 +350,24 @@ test('browser', options, async (t) => {
       assert.deepEqual(sent, []);
       await context.close();
     }),
+    t.test('a bold label is not left behind at the end of a page', async () => {
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
+      const table = (rows) => `| A | B |\n|---|---|\n${'| cell | cell |\n'.repeat(rows)}`;
+      await Promise.all([12, 14, 16, 18, 20].map(async (rows) => {
+        const tab = await newPage(context);
+        await tab.goto('http://127.0.0.1:8795/');
+        await tab.click('#tab-text');
+        await tab.fill('#text', `${table(rows)}\n**The label**\n\n${table(7).replace('| cell', '| kept')}`);
+        await tab.click('#import');
+        await tab.waitForSelector('.workspace:not([hidden])');
+        await tab.click('#export');
+        await tab.waitForSelector('#done:not([hidden])');
+        const [download] = await Promise.all([tab.waitForEvent('download'), tab.click('#download')]);
+        const sheet = readPdf(readFileSync(await download.path())).find(({ text }) => text.includes('The label'));
+        assert.match(sheet.text, /The label.*kept/s, `${rows} rows`);
+      }));
+      await context.close();
+    }),
     t.test('a template opens in the editor and exports', async () => {
       const context = await browser.newContext({ reducedMotion: 'reduce' });
       const page = await newPage(context);

@@ -75,6 +75,9 @@ function detectLanguage(text) {
 export const isRtl = (text) => (text.match(/[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufeff]/g) || []).length > text.length / 2 && text.length > 0;
 export const inlineText = (tokens) => tokens.map((token) => token.text ?? token.math ?? token.image?.alt ?? '').join('');
 
+/* A line that is all bold is a heading in all but name: it stays with what follows. */
+export const isLabel = ({ type, inline }) => type === 'paragraph' && inlineText(inline).length <= 120 && inline.every((token) => token.bold || (token.text !== undefined && /^[\s:]*$/.test(token.text)));
+
 export const blockIsRtl = (tokens) => {
   const first = /\p{L}/u.exec(inlineText(tokens));
   return Boolean(first && isRtl(first[0]));

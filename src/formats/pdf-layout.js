@@ -199,9 +199,12 @@ function readBreaks(doc, items, offset) {
     const box = element.getBoundingClientRect();
     groups.push(span(box.top, box.height < 260 ? box.bottom : box.top + 60));
   }
-  for (const element of doc.querySelectorAll('h2,h3,h4,h5,h6,.speaker,.language')) { // keep with what follows
+  for (const element of doc.querySelectorAll('h2,h3,h4,h5,h6,.speaker,.language,.label')) { // keep with what follows
     const next = element.nextElementSibling;
-    if (next) groups.push(span(element.getBoundingClientRect().top, next.getBoundingClientRect().top + Math.min(next.getBoundingClientRect().height, 44)));
+    if (!next) continue;
+    const box = next.getBoundingClientRect();
+    const whole = next.tagName === 'TABLE' && box.height < 260; // a short table moves to the next page in one piece
+    groups.push(span(element.getBoundingClientRect().top, whole ? box.bottom : box.top + Math.min(box.height, 44)));
   }
   for (const element of doc.querySelectorAll('.question,blockquote')) { // no empty edge of a panel at a page's end
     const box = element.getBoundingClientRect();

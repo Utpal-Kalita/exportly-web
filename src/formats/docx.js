@@ -2,7 +2,7 @@
 import { highlight, languageName } from '../document/code.js';
 import { safeHref } from '../document/inline.js';
 import { readMath } from '../document/math.js';
-import { blockIsRtl, contentsOf, formatDate, missingImageText, tableLayout } from '../document/model.js';
+import { blockIsRtl, contentsOf, formatDate, isLabel, missingImageText, tableLayout } from '../document/model.js';
 import { toOmml } from '../document/omml.js';
 import { FAMILIES } from '../document/themes.js';
 import { zip } from './zip.js';
@@ -115,7 +115,7 @@ export async function renderDocx(model, loadAsset, headings = []) {
     const text = inline(block.inline, base);
     const marked = entry === undefined ? text : `<w:bookmarkStart w:id="${entry}" w:name="_Toc${1000 + entry}"/>${text}<w:bookmarkEnd w:id="${entry}"/>`;
     const newPage = block === firstBlock ? startsPage && !named : block.type === 'heading' && block.level === chapter && topLevel.has(block);
-    return paragraph(marked, context, { style: style || context.style, newPage, rtl, number: context.number, tight: context.tight, first: context.first, close: context.close });
+    return paragraph(marked, context, { style: style || context.style, keepNext: isLabel(block), newPage, rtl, number: context.number, tight: context.tight, first: context.first, close: context.close });
   };
 
   const RENDER = {

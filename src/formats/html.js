@@ -2,7 +2,7 @@
 import { KATEX_SCALE, documentCss } from './html-style.js';
 import { highlight, languageName } from '../document/code.js';
 import { readMath } from '../document/math.js';
-import { blockIsRtl, contentsOf, formatDate, missingImageText, tableLayout } from '../document/model.js';
+import { blockIsRtl, contentsOf, formatDate, isLabel, missingImageText, tableLayout } from '../document/model.js';
 import { safeHref } from '../document/inline.js';
 
 export const esc = (text) => String(text)
@@ -88,7 +88,7 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
 
   const RENDER = {
     heading: (block) => `<h${Math.min(block.level + 1, 6)} class="h${Math.min(block.level, 4)}${block.level === chapter && !first(block) ? ' new-page' : ''}"${listed.has(block) ? ` data-entry="${listed.get(block)}"` : ''}${dir(block.inline)}>${inline(block.inline)}</h${Math.min(block.level + 1, 6)}>`,
-    paragraph: (block) => `<p${dir(block.inline)}>${inline(block.inline)}</p>`,
+    paragraph: (block) => `<p${isLabel(block) ? ' class="label"' : ''}${dir(block.inline)}>${inline(block.inline)}</p>`,
     quote: (block, level) => `<blockquote>${blocks(block.blocks, level)}</blockquote>`,
     math: (block) => math(block.tex, true),
     image: (block) => image(block, 'p'),
