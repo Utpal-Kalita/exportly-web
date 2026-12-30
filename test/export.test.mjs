@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../public/_worker.js';
 import { parseInline, splitRow } from '../functions/_lib/inline.js';
-import { docFromPostShare } from '../functions/_lib/convert.js';
+import { docFromPostShare, docFromShare } from '../functions/_lib/convert.js';
 
 /* Everything goes through the built worker, the file that is deployed. */
 async function post(path, body) {
@@ -123,6 +123,12 @@ test('shared posts keep inline code, comparisons and list nesting', () => {
     { author: { role: 'assistant' }, content: { parts: ['Use `<div>` here\n- a\n  - b'] } }
   ] }] } });
   assert.equal(doc.turns[0].text, 'Use `<div>` here\n- a\n  - b');
+});
+
+test('citation markers are removed, named entities keep their name', () => {
+  const text = 'Whales sing. \ue200cite\ue202turn0search4\ue202turn0news2\ue201 See \ue200entity\ue202["company","SAGE","publisher"]\ue201 now.';
+  const doc = docFromShare({ mapping: { a: { message: { author: { role: 'assistant' }, content: { parts: [text] } } } } }, 'x');
+  assert.equal(doc.turns[0].text, 'Whales sing. See SAGE now.');
 });
 
 test('inline edge cases', () => {

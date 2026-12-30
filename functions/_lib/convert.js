@@ -64,8 +64,23 @@ class HttpError extends Error {
   }
 }
 
+/* ChatGPT wraps citations and widgets in private-use characters:
+   U+E200 kind U+E202 argument ... U+E201. Keep the words a reader would see, drop the ids. */
+function stripMarkers(text) {
+  return text
+    .replace(/ ?\ue200([^\ue200\ue201]*)\ue201/g, (whole, body) => {
+      const [kind, first = ''] = body.split('\ue202');
+      let label = kind === 'url' ? first : '';
+      if (kind === 'entity') {
+        try { label = String(JSON.parse(first)[1] || ''); } catch (err) { label = ''; }
+      }
+      return label && (whole[0] === ' ' ? ' ' : '') + label;
+    })
+    .replace(/[\ue200-\ue202]/g, '');
+}
+
 function cleanText(text) {
-  return String(text || '')
+  return stripMarkers(String(text || ''))
     .replace(/\\_/g, '_')
     .replace(/\\\*/g, '*')
     .replace(/\r\n/g, '\n');
