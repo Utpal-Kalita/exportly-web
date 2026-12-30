@@ -69,13 +69,14 @@ function parseSeq(src, state, stopAtBrace) {
         const num = readArg(src, state);
         const den = readArg(src, state);
         const node = `<m:f><m:num>${ommlForLatex(num)}</m:num><m:den>${ommlForLatex(den)}</m:den></m:f>`;
-        if (pendingBase !== null) { out += wrapScripts(pendingBase, src, state); pendingBase = null; }
-        out += node;
+        flushBase();
+        pendingBase = node;
         continue;
       }
       if (word === 'sqrt') {
         const arg = readArg(src, state);
-        out += `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${ommlForLatex(arg)}</m:e></m:rad>`;
+        flushBase();
+        pendingBase = `<m:rad><m:radPr><m:degHide m:val="1"/></m:radPr><m:deg/><m:e>${ommlForLatex(arg)}</m:e></m:rad>`;
         continue;
       }
       if (word === 'int' || word === 'sum' || word === 'prod' || word === 'oint') {
@@ -88,19 +89,21 @@ function parseSeq(src, state, stopAtBrace) {
           const arg = readArg(src, state);
           if (kind === '_') sub = ommlForLatex(arg); else sup = ommlForLatex(arg);
         }
+        flushBase();
         out += `<m:nary><m:naryPr><m:chr m:val="${chr}"/><m:limLoc m:val="subSup"/></m:naryPr>` +
           `<m:sub>${sub}</m:sub><m:sup>${sup}</m:sup><m:e>${parseSeq(src, state, stopAtBrace)}</m:e></m:nary>`;
         return out;
       }
       if (word === 'text' || word === 'mathrm' || word === 'operatorname') {
-        out += run(readArg(src, state).replace(/[{}]/g, ''), true);
+        flushBase();
+        pendingBase = run(readArg(src, state).replace(/[{}]/g, ''), true);
         continue;
       }
       if (word === 'left' || word === 'right') continue;
-      if (word === 'quad' || word === 'qquad') { out += run(' '); continue; }
+      if (word === 'quad' || word === 'qquad') { flushBase(); out += run(' '); continue; }
       if (SYM[word] !== undefined) {
         flushBase();
-        out += run(SYM[word]);
+        pendingBase = run(SYM[word]);
         if (SYM[word] === '°') while (src[state.i] === ' ') state.i++;
         continue;
       }
@@ -139,49 +142,14 @@ function parseSeq(src, state, stopAtBrace) {
       continue;
     }
     flushBase();
-    out += run(ch);
+    if (ch === ' ') out += run(ch); else pendingBase = run(ch);
     state.i++;
   }
   flushBase();
   return out;
 }
 
-function wrapScripts(baseXml, src, state) {
-  if (src[state.i] === '^') {
-    state.i++;
-    return `<m:sSup><m:e>${baseXml}</m:e><m:sup>${ommlForLatex(readArg(src, state))}</m:sup></m:sSup>`;
-  }
-  if (src[state.i] === '_') {
-    state.i++;
-    return `<m:sSub><m:e>${baseXml}</m:e><m:sub>${ommlForLatex(readArg(src, state))}</m:sub></m:sSub>`;
-  }
-  return baseXml;
-}
-
 export function ommlForLatex(latex) {
   const state = { i: 0 };
   return parseSeq(String(latex), state, false);
-}
-
-/* Splits text into plain and maths segments. */
-export function splitMath(text) {
-  const parts = [];
-  const pattern = /\\\[([\s\S]*?)\\\]|\\\(([\s\S]*?)\\\)|\$\$([\s\S]*?)\$\$|\$([^$\n]+)\$/g;
-  let last = 0;
-  let match;
-  while ((match = pattern.exec(text))) {
-    if (match.index > last) parts.push({ plain: text.slice(last, match.index) });
-    const body = match[1] || match[2] || match[3] || match[4] || '';
-    parts.push({ math: body, display: Boolean(match[1] || match[3]) });
-    last = pattern.lastIndex;
-  }
-  if (last < text.length) parts.push({ plain: text.slice(last) });
-  return parts;
-}
-
-export function ommlInline(text) {
-  return splitMath(text).map((part) => {
-    if (part.plain !== undefined) return null;
-    return `<m:oMath>${ommlForLatex(part.math)}</m:oMath>`;
-  }).filter(Boolean).join('');
 }

@@ -1,10 +1,10 @@
 /* Math layout for the PDF writer.
  * Everything is laid out first, in local coordinates with the baseline at y = 0,
- * and only then emitted as absolute Tm / Tj / rectangle fills.
+ * and only then drawn through the pen in pdfpen.js.
  * TeX constants (in em): axis .25, rule .04, num1 .677, denom1 .686,
  * sup1 .413, supDrop .386, sub1 .15, subDrop .05, scriptScale .7.
  */
-import { FONT } from './fontdata.js';
+import { measure } from './pdfpen.js';
 
 const AXIS = 0.25, RULE = 0.04, NUM1 = 0.677, DENOM1 = 0.686;
 const SUP1 = 0.413, SUP_DROP = 0.386, SUB1 = 0.15, SUB_DROP = 0.05, SCRIPT = 0.7;
@@ -24,21 +24,14 @@ const SYM = {
 
 const NARY = { int: '∫', sum: '∑', prod: '∏', oint: '∮' };
 
-function glyph(font, ch) {
-  const entry = font.glyphs[String(ch.codePointAt(0))];
-  return entry || font.glyphs['63'] || [3, 600];
-}
-
 function emptyBox() { return { width: 0, ascent: 0, descent: 0, prims: [] }; }
 
 /* text box: width from hmtx, ascent/descent from the face's own metrics */
-function textBox(text, size, font, opts) {
-  const scale = size / font.upm;
-  let width = 0;
-  for (const ch of text) width += glyph(font, ch)[1] * scale;
+function textBox(text, size) {
+  const width = measure(text, 'F1', size);
   const ascent = 0.76 * size;
   const descent = 0.24 * size;
-  const prims = text ? [{ type: 'text', x: 0, y: 0, size, font: opts && opts.fontKey ? opts.fontKey : 'F1', text }] : [];
+  const prims = text ? [{ type: 'text', x: 0, y: 0, size, font: 'F1', text }] : [];
   return { width, ascent: text ? ascent : 0, descent: text ? descent : 0, prims };
 }
 
@@ -65,7 +58,7 @@ function hcat(boxes, gap) {
   return out;
 }
 
-function scaleBox(box, factor) {
+export function scaleBox(box, factor) {
   return {
     width: box.width * factor,
     ascent: box.ascent * factor,
@@ -134,7 +127,7 @@ function subSupBox(base, sub, sup, size) {
 
 function naryBox(chr, sub, sup, body, size, display) {
   const opSize = size * (display ? 1.6 : 1.15);
-  const op = textBox(chr, opSize, FONT.regular, { fontKey: 'F1' });
+  const op = textBox(chr, opSize);
   const parts = [];
   let ascent = op.ascent;
   let descent = op.descent;
@@ -157,7 +150,7 @@ function naryBox(chr, sub, sup, body, size, display) {
 
 function sqrtBox(radicand, size) {
   const glyphSize = Math.max(radicand.ascent + radicand.descent, size) * 1.05;
-  const sign = textBox('√', glyphSize, FONT.regular, { fontKey: 'F1' });
+  const sign = textBox('√', glyphSize);
   const clearance = 0.08 * size;
   const barY = radicand.ascent + clearance;
   const prims = [];
@@ -210,9 +203,9 @@ function parseSeq(src, state, size, display) {
       if (!name) {
         const next = src[state.i + 1] || '';
         state.i += 2;
-        if (next === ',' || next === ';' || next === ':' || next === '!' || next === ' ') push(textBox(' ', size, FONT.regular));
-        else if ('{}%$#&_'.includes(next)) push(textBox(next, size, FONT.regular));
-        else push(textBox(next, size, FONT.regular));
+        if (next === ',' || next === ';' || next === ':' || next === '!' || next === ' ') push(textBox(' ', size));
+        else if ('{}%$#&_'.includes(next)) push(textBox(next, size));
+        else push(textBox(next, size));
         continue;
       }
       const word = name[0].slice(1);
@@ -243,13 +236,13 @@ function parseSeq(src, state, size, display) {
         return hcat(items, 0);
       }
       if (word === 'text' || word === 'mathrm' || word === 'operatorname') {
-        push(textBox(readArg(src, state).replace(/[{}]/g, ''), size, FONT.regular));
+        push(textBox(readArg(src, state).replace(/[{}]/g, ''), size));
         continue;
       }
       if (word === 'left' || word === 'right') continue;
-      if (word === 'quad' || word === 'qquad') { push(textBox('  ', size, FONT.regular)); continue; }
-      if (SYM[word] !== undefined) { push(textBox(SYM[word], size, FONT.regular)); continue; }
-      push(textBox(word, size, FONT.regular));
+      if (word === 'quad' || word === 'qquad') { push(textBox('  ', size)); continue; }
+      if (SYM[word] !== undefined) { push(textBox(SYM[word], size)); continue; }
+      push(textBox(word, size));
       continue;
     }
 
@@ -258,7 +251,7 @@ function parseSeq(src, state, size, display) {
       const argSrc = readArg(src, state);
       const arg = parseSeq(argSrc, { i: 0 }, size * SCRIPT, display);
       if (argSrc === '\\circ' || argSrc === '\\degree') { while (src[state.i] === ' ') state.i++; }
-      const prev = items.length ? items.pop() : textBox('', size, FONT.regular);
+      const prev = items.length ? items.pop() : textBox('', size);
       if (ch === '^') {
         if (src[state.i] === '_') {
           state.i++;
@@ -276,8 +269,8 @@ function parseSeq(src, state, size, display) {
     }
 
     if (ch === '{' || ch === '}') { state.i++; continue; }
-    if (ch === ' ') { state.i++; push(textBox(' ', size, FONT.regular)); continue; }
-    push(textBox(ch, size, FONT.regular));
+    if (ch === ' ') { state.i++; push(textBox(' ', size)); continue; }
+    push(textBox(ch, size));
     state.i++;
   }
   return hcat(items, 0);
@@ -288,29 +281,10 @@ export function layoutMath(latex, size) {
   return box;
 }
 
-/* Emits absolute Tm operators; (x, baselineY) is where the box's baseline starts. */
-export function emitBox(box, x, baselineY, ops, color) {
+/* Draws a box; (x, baselineY) is where its baseline starts. */
+export function emitBox(box, x, baselineY, pen, color) {
   for (const prim of box.prims) {
-    if (prim.type === 'text') {
-      const px = x + prim.x;
-      const py = baselineY + prim.y;
-      ops.push(`BT ${color || '0 0 0'} rg /${prim.font} ${prim.size.toFixed(2)} Tf 1 0 0 1 ${px.toFixed(2)} ${py.toFixed(2)} Tm <${hexFor(prim.text, prim.font)}> Tj ET`);
-    } else if (prim.type === 'rect') {
-      ops.push(`${color || '0 0 0'} rg ${(x + prim.x).toFixed(2)} ${(baselineY + prim.y).toFixed(2)} ${prim.w.toFixed(2)} ${prim.h.toFixed(2)} re f`);
-    }
+    if (prim.type === 'text') pen.text(prim.text, x + prim.x, baselineY + prim.y, prim.font, prim.size, color);
+    else if (prim.type === 'rect') pen.rect(x + prim.x, baselineY + prim.y, prim.w, prim.h, color);
   }
 }
-
-const FONTS = { F1: FONT.regular, F2: FONT.bold, F3: FONT.mono };
-function hexFor(text, fontKey) {
-  const font = FONTS[fontKey] || FONT.regular;
-  const fallback = font.glyphs['63'] ? font.glyphs['63'][0] : 3;
-  let hex = '';
-  for (const ch of String(text)) {
-    const entry = font.glyphs[String(ch.codePointAt(0))];
-    hex += (entry ? entry[0] : fallback).toString(16).padStart(4, '0');
-  }
-  return hex;
-}
-
-export function mathWidth(box) { return box.width; }

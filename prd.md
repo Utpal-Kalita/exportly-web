@@ -24,7 +24,7 @@ So the fetch has to happen server-side. That is the whole reason this is a Worke
 ## Formats
 - Markdown: ChatGPT's own text, cleaned (escaped underscores and asterisks restored, hidden system
   messages dropped, consecutive turns of the same role merged).
-- PDF: built with a small PDF writer (Helvetica + Courier, wrapping, headings, code blocks, tables,
+- PDF: built with a small PDF writer (embedded DejaVu Sans, wrapping, headings, code blocks, tables,
   page numbers). Text is selectable, not an image.
 - DOCX: real OOXML with heading styles, code in Consolas, and tables as Word tables.
 

@@ -1,4 +1,4 @@
-import { buildDoc, toMarkdown, toPdf, toDocx, jsonError, slugName } from '../_lib/convert.js';
+import { buildDoc, toMarkdown, toPdf, toDocx, jsonError, errorResponse, slugName } from '../_lib/convert.js';
 
 export async function onRequestPost({ request }) {
   let body;
@@ -24,7 +24,7 @@ export async function onRequestPost({ request }) {
     if (format === 'docx') return file(toDocx(doc), 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 'docx');
     return jsonError('Unknown format. Use md, pdf or docx.');
   } catch (err) {
-    return jsonError(err.message || 'Something went wrong.', err.status || 500);
+    return errorResponse(err);
   }
 }
 

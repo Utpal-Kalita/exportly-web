@@ -1,6 +1,7 @@
-import { FONT } from './fontdata.js';
-import { ommlForLatex, splitMath } from './omml.js';
-import { layoutMath, emitBox } from './mathpdf.js';
+import { parseInline, plainTokens, splitRow } from './inline.js';
+import { ommlForLatex } from './omml.js';
+import { layoutMath, emitBox, scaleBox } from './mathpdf.js';
+import { Pen, isWide, measure, visible } from './pdfpen.js';
 
 /**
  * Exportly web — paste a ChatGPT share link, download the conversation as
@@ -85,8 +86,9 @@ function messageText(message) {
    leave fenced code blocks untouched. */
 function stripWidgets(text) {
   const protectedLinks = [];
-  let working = String(text).replace(/<(https?:\/\/[^>\s]+)>/g, (whole, href) => {
-    protectedLinks.push(href);
+  const hasWidgets = /<(box|row|col|column|stack|badge|card|widget|section)\b/.test(text);
+  let working = String(text).replace(/<(https?:\/\/[^>\s]+)>|(?<!`)`[^`\n]+`(?!`)/g, (whole) => {
+    protectedLinks.push(whole);
     return '\u0000LINK' + (protectedLinks.length - 1) + '\u0000';
   });
 
@@ -102,6 +104,7 @@ function stripWidgets(text) {
       fence = marker[1];
       return line;
     }
+    if (!hasWidgets && !line.includes('<')) return line;
     return line
       .replace(/<Link\b[^>]*title="([^"]*)"[^>]*\/>/g, '$1')
       .replace(/<(AsyncImage|divider|br)\b[^>]*\/?>/g, '\n')
@@ -198,14 +201,20 @@ export function docFromShare(json, sourceUrl) {
  * Document -> Markdown
  * ------------------------------------------------------------------ */
 
-export function bodyMarkdown(doc) {
-  const out = [];
-  doc.turns.forEach((turn) => {
-    if (turn.role === 'user') out.push('> **You:** ' + turn.text.replace(/\n+/g, ' ').trim());
-    else out.push(turn.text.trim());
-    out.push('');
+/* A person's message as a Markdown quote, keeping its lines, indentation and code. */
+function quoteUser(text) {
+  const lines = text.trim().split('\n');
+  if (lines.length === 1) return '> **You:** ' + lines[0];
+  let fence = null;
+  const quoted = lines.map((line, i) => {
+    const marker = line.match(/^\s*(`{3,}|~{3,})/);
+    const inCode = Boolean(fence || marker);
+    if (fence) { if (closesFence(line, fence)) fence = null; }
+    else if (marker) fence = marker[1];
+    const breaks = !inCode && line.trim() && (lines[i + 1] || '').trim();
+    return ('> ' + (inCode ? line : line.trimEnd()) + (breaks ? '  ' : '')).replace(/^> $/, '>');
   });
-  return out.join('\n').trim() + '\n';
+  return ['> **You:**', '>', ...quoted].join('\n');
 }
 
 export function toMarkdown(doc) {
@@ -213,111 +222,146 @@ export function toMarkdown(doc) {
   const out = [`# ${doc.title}`, '', `_Exported from ChatGPT on ${stamp} · ${doc.source}_`, ''];
   doc.turns.forEach((turn) => {
     if (turn.role === 'user') {
-      out.push('> **You:** ' + turn.text.replace(/\n+/g, ' ').trim());
+      out.push(quoteUser(turn.text));
     } else {
       out.push(turn.text.trim());
     }
     out.push('', '---', '');
   });
-  return out.join('\n').replace(/\n{3,}/g, '\n\n').trim() + '\n';
+  return out.join('\n').trim() + '\n';
 }
 
 /* ------------------------------------------------------------------ *
  * Markdown -> blocks (used by the PDF and DOCX writers)
  * ------------------------------------------------------------------ */
 
+function closesFence(line, fence) {
+  const text = line.trim();
+  return text.length >= fence.length && text === fence[0].repeat(text.length);
+}
+
+/* Blocks carry inline tokens (see inline.js), `indent` (list depth) and `quote`. */
 function parseBlocks(markdown) {
   const lines = markdown.split('\n');
   const blocks = [];
-  let paragraph = [];
-  let code = null;
+  const lists = []; // indentation of each open list level
+  let open = null; // the paragraph or list item that plain lines still belong to
 
-  const flushParagraph = () => {
-    if (paragraph.length) {
-      blocks.push({ type: 'p', text: stripInline(paragraph.join(' ').trim()) });
-      paragraph = [];
-    }
+  const close = () => {
+    if (open) blocks.push({ ...open.block, tokens: parseInline(open.text) });
+    open = null;
+  };
+  const append = (line) => {
+    const hardBreak = /( {2,}|\\)$/.test(open.last);
+    if (hardBreak) open.text = open.text.replace(/\s*\\?$/, '');
+    open.text += (hardBreak ? '\n' : ' ') + line.trim();
+    open.last = line;
   };
 
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
-    const fence = line.match(/^(`{3,}|~{3,})(.*)$/);
-    if (code) {
-      if (fence && line.trim().startsWith(code.fence)) {
-        blocks.push({ type: 'code', lang: code.lang, text: code.lines.join('\n') });
-        code = null;
-      } else {
-        code.lines.push(line);
-      }
+    const text = line.trim();
+    if (!text) { close(); continue; }
+    const spaces = line.replace(/\t/g, '    ').search(/\S/);
+    const bullet = line.match(/^\s*[-*+]\s+(.*)$/);
+    const numbered = line.match(/^\s*(\d+)[.)]\s+(.*)$/);
+    const rule = /^(\*\s*){3,}$|^(-\s*){3,}$|^(_\s*){3,}$/.test(text);
+
+    if ((bullet || numbered) && !rule) {
+      close();
+      while (lists.length && spaces < lists[lists.length - 1] + 2) lists.pop();
+      const block = { type: 'li', indent: lists.length, marker: numbered ? numbered[1] + '.' : '•' };
+      lists.push(spaces);
+      const content = numbered ? numbered[2] : bullet[1];
+      open = { block, text: content.trim(), last: content };
       continue;
     }
+    if (spaces < 2 && !open) lists.length = 0;
+    const indent = lists.length;
+
+    const fence = text.match(/^(`{3,}(?=[^`]*$)|~{3,})(.*)$/);
     if (fence) {
-      flushParagraph();
-      code = { fence: fence[1], lang: (fence[2] || '').trim(), lines: [] };
+      close();
+      const code = [];
+      for (i++; i < lines.length && !closesFence(lines[i], fence[1]); i++) {
+        // the fence's own indentation is not part of the code
+        code.push(lines[i].slice(Math.min(line.search(/\S/), Math.max(0, lines[i].search(/\S|$/)))));
+      }
+      blocks.push({ type: 'code', indent, text: code.join('\n') });
       continue;
     }
-    if (!line.trim()) { flushParagraph(); continue; }
-    const heading = line.match(/^(#{1,6})\s+(.*)$/);
+    const mathEnd = text.startsWith('\\[') ? '\\]' : text.startsWith('$$') ? '$$' : null;
+    if (mathEnd && !text.slice(2).includes(mathEnd)) {
+      const end = lines.slice(i + 1, i + 200).findIndex((next) => next.includes(mathEnd));
+      if (end >= 0) {
+        close();
+        const body = lines.slice(i, i + end + 2).map((part) => part.trim()).join(' ');
+        blocks.push({ type: 'p', indent, tokens: parseInline(body) });
+        i += end + 1;
+        continue;
+      }
+    }
+    const heading = text.match(/^(#{1,6})\s+(.*?)(?:\s+#+)?$/);
     if (heading) {
-      flushParagraph();
-      blocks.push({ type: 'h', level: heading[1].length, text: stripInline(heading[2]) });
+      close();
+      blocks.push({ type: 'h', level: heading[1].length, tokens: parseInline(heading[2]) });
       continue;
     }
-    if (/^(\*\s*){3,}$|^(-\s*){3,}$|^(_\s*){3,}$/.test(line.trim())) {
-      flushParagraph();
+    if (rule) {
+      close();
       blocks.push({ type: 'hr' });
       continue;
     }
-    if (/^>\s?/.test(line)) {
-      flushParagraph();
-      blocks.push({ type: 'quote', text: stripInline(line.replace(/^>\s?/, '')) });
-      continue;
-    }
-    const bullet = line.match(/^(\s*)[-*+]\s+(.*)$/);
-    if (bullet) {
-      flushParagraph();
-      blocks.push({ type: 'li', ordered: false, depth: Math.floor(bullet[1].length / 2), text: stripInline(bullet[2]) });
-      continue;
-    }
-    const numbered = line.match(/^(\s*)(\d+)[.)]\s+(.*)$/);
-    if (numbered) {
-      flushParagraph();
-      blocks.push({ type: 'li', ordered: true, marker: numbered[2], depth: Math.floor(numbered[1].length / 2), text: stripInline(numbered[3]) });
-      continue;
-    }
-    if (/^\|.*\|$/.test(line.trim()) && /^\|[\s:|-]+\|$/.test((lines[i + 1] || '').trim())) {
-      flushParagraph();
-      const rows = [];
-      const header = splitRow(line);
-      i += 2;
-      while (i < lines.length && /^\|.*\|$/.test(lines[i].trim())) {
-        rows.push(splitRow(lines[i]));
-        i++;
-      }
+    if (text.startsWith('>')) {
+      close();
+      const inner = [];
+      for (; i < lines.length && lines[i].trim().startsWith('>'); i++) inner.push(lines[i].replace(/^\s*>\s?/, ''));
       i--;
-      blocks.push({ type: 'table', header, rows });
+      for (const block of parseBlocks(inner.join('\n'))) blocks.push({ ...block, quote: true, indent: (block.indent || 0) + indent });
       continue;
     }
-    paragraph.push(line.trim());
+    if (/^\|.*\|$/.test(text) && /^\|[\s:|-]+\|$/.test((lines[i + 1] || '').trim())) {
+      close();
+      const rows = [splitRow(line)];
+      for (i += 2; i < lines.length && /^\|.*\|$/.test(lines[i].trim()); i++) rows.push(splitRow(lines[i]));
+      i--;
+      blocks.push({ type: 'table', rows: rows.map((row) => row.map((cell) => parseInline(cell))) });
+      continue;
+    }
+    if (open) append(line);
+    else open = { block: { type: 'p', indent }, text, last: line };
   }
-  if (code) blocks.push({ type: 'code', lang: code.lang, text: code.lines.join('\n') });
-  flushParagraph();
+  close();
   return blocks;
 }
 
-function splitRow(line) {
-  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => stripInline(cell.trim()));
+/* What a person typed is shown as typed: only fenced code and maths are treated as markup. */
+function userBlocks(text) {
+  const blocks = [];
+  let plain = [];
+  const flush = () => {
+    const body = plain.join('\n').replace(/^\n+|\s+$/g, '');
+    if (body) blocks.push({ type: 'p', quote: true, tokens: parseInline(body, { literal: true }) });
+    plain = [];
+  };
+  const lines = text.trim().split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const fence = lines[i].match(/^\s*(`{3,}(?=[^`]*$)|~{3,})/);
+    if (!fence) { plain.push(lines[i]); continue; }
+    flush();
+    const code = [];
+    for (i++; i < lines.length && !closesFence(lines[i], fence[1]); i++) code.push(lines[i]);
+    blocks.push({ type: 'code', quote: true, text: code.join('\n') });
+  }
+  flush();
+  const you = { text: 'You: ', bold: true };
+  if (blocks[0] && blocks[0].type === 'p') blocks[0].tokens.unshift(you);
+  else blocks.unshift({ type: 'p', quote: true, tokens: [you] });
+  return blocks;
 }
 
-function stripInline(text) {
-  return String(text)
-    .replace(/\*\*([^*]+)\*\*/g, '$1')
-    .replace(/\*([^*]+)\*/g, '$1')
-    .replace(/`([^`]+)`/g, '$1')
-    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
-    .replace(/~~([^~]+)~~/g, '$1')
-    .replace(/<[^>]+>/g, '')
-    .trim();
+function docBlocks(doc) {
+  return doc.turns.flatMap((turn) => (turn.role === 'user' ? userBlocks(turn.text) : parseBlocks(turn.text)));
 }
 
 
@@ -611,85 +655,74 @@ function zipStore(files) {
 
 function xmlEscape(text) {
   return String(text)
+    .replace(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g, '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
 
-function runsFrom(text, options = {}) {
-  const pieces = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`)/g).filter(Boolean);
-  return pieces.map((piece) => {
-    const bold = /^\*\*[^*]+\*\*$/.test(piece);
-    const code = /^`[^`]+`$/.test(piece);
-    const body = bold ? piece.slice(2, -2) : code ? piece.slice(1, -1) : piece;
-    const props = [];
-    if (bold) props.push('<w:b/>');
-    if (code || options.mono) {
-      props.push('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>');
-      props.push('<w:color w:val="B3121B"/>');
-    }
-    return `<w:r>${props.length ? `<w:rPr>${props.join('')}</w:rPr>` : ''}<w:t xml:space="preserve">${xmlEscape(body)}</w:t></w:r>`;
+function runXml(token, base = {}) {
+  const props = [];
+  if (token.code) props.push('<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>');
+  if (token.bold || base.bold) props.push('<w:b/>');
+  if (token.italic) props.push('<w:i/>');
+  if (token.strike) props.push('<w:strike/>');
+  if (token.code) props.push('<w:color w:val="B3121B"/>');
+  const text = token.text.split('\n').map((line) => `<w:t xml:space="preserve">${xmlEscape(line)}</w:t>`).join('<w:br/>');
+  return `<w:r>${props.length ? `<w:rPr>${props.join('')}</w:rPr>` : ''}${text}</w:r>`;
+}
+
+function tokensXml(tokens, base) {
+  return tokens.map((token) => {
+    if (token.math === undefined) return runXml(token, base);
+    const body = `<m:oMath>${ommlForLatex(token.math)}</m:oMath>`;
+    return token.display ? `<m:oMathPara>${body}</m:oMathPara>` : body;
   }).join('');
 }
 
-function runsWithMath(text) {
-  const parts = splitMath(String(text));
-  let xml = '';
-  for (const part of parts) {
-    if (part.plain !== undefined) {
-      if (part.plain) xml += runsFrom(part.plain);
-    } else {
-      const body = `<m:oMath>${ommlForLatex(part.math)}</m:oMath>`;
-      xml += part.display ? `<m:oMathPara>${body}</m:oMathPara>` : body;
-    }
-  }
-  return xml;
-}
-
-function paragraph(text, style, extra = '') {
+function paragraph(tokens, style, extra = '') {
   const pPr = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${extra}`;
-  return `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${runsWithMath(text)}</w:p>`;
+  return `<w:p>${pPr ? `<w:pPr>${pPr}</w:pPr>` : ''}${tokensXml(tokens)}</w:p>`;
 }
 
 export function toDocx(doc) {
-  const blocks = parseBlocks(bodyMarkdown(doc));
-  const body = [paragraph(doc.title, 'Heading1'), paragraph('Exported from ChatGPT · ' + doc.source, 'Quote')];
+  const body = [
+    paragraph(plainTokens(doc.title), 'Heading1'),
+    paragraph(plainTokens('Exported from ChatGPT · ' + doc.source), 'Quote')
+  ];
 
-  for (const block of blocks) {
+  for (const block of docBlocks(doc)) {
+    const left = (block.quote ? 567 : 0) + (block.indent || 0) * 360;
+    const style = block.quote ? 'Quote' : null;
     if (block.type === 'h') {
-      body.push(paragraph(block.text, `Heading${Math.min(block.level, 3)}`));
+      body.push(paragraph(block.tokens, `Heading${Math.min(block.level, 3)}`));
     } else if (block.type === 'p') {
-      body.push(paragraph(block.text));
-    } else if (block.type === 'quote') {
-      body.push(paragraph(block.text, 'Quote'));
+      body.push(paragraph(block.tokens, style, left ? `<w:ind w:left="${left}"/>` : ''));
     } else if (block.type === 'li') {
-      body.push(paragraph((block.ordered ? (block.marker || '1') + '. ' : '• ') + block.text, null,
-        `<w:ind w:left="${360 + block.depth * 360}"/>`));
+      body.push(paragraph([{ text: block.marker + ' ' }, ...block.tokens], style, `<w:ind w:left="${left + 360}"/>`));
     } else if (block.type === 'hr') {
       body.push('<w:p><w:pPr><w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="D9D9E3"/></w:pBdr></w:pPr></w:p>');
     } else if (block.type === 'code') {
       for (const line of block.text.split('\n')) {
-        body.push(`<w:p><w:pPr><w:shd w:val="clear" w:fill="F4F5F7"/></w:pPr>` +
+        body.push(`<w:p><w:pPr><w:shd w:val="clear" w:fill="F4F5F7"/>${left ? `<w:ind w:left="${left}"/>` : ''}</w:pPr>` +
           `<w:r><w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/><w:sz w:val="18"/></w:rPr>` +
-          `<w:t xml:space="preserve">${xmlEscape(line || ' ')}</w:t></w:r></w:p>`);
+          `<w:t xml:space="preserve">${xmlEscape(line.replace(/\t/g, '    ') || ' ')}</w:t></w:r></w:p>`);
       }
     } else if (block.type === 'table') {
-      const rows = [block.header, ...block.rows];
-      const cols = Math.max(...rows.map((row) => row.length));
-      const cellXml = (text, header) => `<w:tc><w:tcPr><w:tcW w:w="${Math.floor(9000 / cols)}" w:type="dxa"/>` +
-        `${header ? '<w:shd w:val="clear" w:fill="F3F4F6"/>' : ''}</w:tcPr>` +
-        `<w:p><w:pPr>${header ? '<w:rPr><w:b/></w:rPr>' : ''}</w:pPr><w:r>${header ? '<w:rPr><w:b/></w:rPr>' : ''}` +
-        `<w:t xml:space="preserve">${xmlEscape(text || '')}</w:t></w:r></w:p></w:tc>`;
-      const rowXml = rows.map((row, index) => {
+      const cols = Math.max(...block.rows.map((row) => row.length));
+      const width = Math.floor(9000 / cols);
+      const cellXml = (tokens, header) => `<w:tc><w:tcPr><w:tcW w:w="${width}" w:type="dxa"/>` +
+        `${header ? '<w:shd w:val="clear" w:fill="F3F4F6"/>' : ''}</w:tcPr><w:p>${tokensXml(tokens, { bold: header })}</w:p></w:tc>`;
+      const rowXml = block.rows.map((row, index) => {
         const cells = [];
-        for (let c = 0; c < cols; c++) cells.push(cellXml(row[c] || '', index === 0));
+        for (let c = 0; c < cols; c++) cells.push(cellXml(row[c] || [], index === 0));
         return `<w:tr>${cells.join('')}</w:tr>`;
       }).join('');
       body.push(`<w:tbl><w:tblPr><w:tblBorders>` +
         ['top', 'left', 'bottom', 'right', 'insideH', 'insideV']
           .map((side) => `<w:${side} w:val="single" w:sz="4" w:color="D9D9E3"/>`).join('') +
-        `</w:tblBorders></w:tblPr>${rowXml}</w:tbl><w:p/>`);
+        `</w:tblBorders></w:tblPr><w:tblGrid>${`<w:gridCol w:w="${width}"/>`.repeat(cols)}</w:tblGrid>${rowXml}</w:tbl><w:p/>`);
     }
   }
 
@@ -734,336 +767,309 @@ export function toDocx(doc) {
 
 const PAGE = { width: 595.28, height: 841.89, margin: 54 };
 
-function pdfEscape(text) {
-  return String(text)
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201c\u201d]/g, '"')
-    .replace(/[\u2013\u2014]/g, '-')
-    .replace(/\u2026/g, '...')
-    .replace(/[\u00b7\u2022]/g, '-').replace(/\u2192/g, '->').replace(/[\u2264]/g, '<=').replace(/[\u2265]/g, '>=').replace(/[^\x20-\x7e\xa0-\xff]/g, '?')
-    .replace(/\\/g, '\\\\')
-    .replace(/\(/g, '\\(')
-    .replace(/\)/g, '\\)');
-}
+const INK = '0 0 0';
+const QUOTE_INK = '0.3 0.33 0.38';
+const CODE_INK = '0.12 0.16 0.22';
 
-const WIDTH_FACTOR = { F1: 0.5, F2: 0.53, F3: 0.6 };
-
-function wrapText(text, font, size, maxWidth) {
-  const factor = WIDTH_FACTOR[font] || 0.5;
-  const maxChars = Math.max(8, Math.floor(maxWidth / (size * factor)));
-  const words = String(text).split(/\s+/).filter(Boolean);
+/* Breaks tokens into lines no wider than maxWidth. A line is
+   { items: [{ x, width, text, font, italic, strike } | { x, width, box }], ascent, descent, display }. */
+function layoutTokens(tokens, { font = 'F1', size, maxWidth }) {
   const lines = [];
-  let line = '';
-  for (const word of words) {
-    if (!line.length) {
-      line = word;
-    } else if ((line + ' ' + word).length <= maxChars) {
-      line += ' ' + word;
-    } else {
-      lines.push(line);
-      line = word;
+  let line;
+  let x;
+  let word = []; // pieces with no break opportunity between them
+  let gap = 0; // width of the space waiting before the word
+
+  const newLine = () => {
+    line = { items: [], ascent: size * 0.8, descent: size * 0.25 };
+    lines.push(line);
+    x = 0;
+    gap = 0;
+  };
+  const place = (piece) => {
+    line.items.push({ ...piece, x });
+    x += piece.width;
+    if (piece.box) {
+      line.ascent = Math.max(line.ascent, piece.box.ascent);
+      line.descent = Math.max(line.descent, piece.box.descent);
     }
-    while (line.length > maxChars) {
-      lines.push(line.slice(0, maxChars));
-      line = line.slice(maxChars);
+  };
+  const endWord = () => {
+    if (!word.length) return;
+    const width = word.reduce((sum, piece) => sum + piece.width, 0);
+    if (x > 0 && x + gap + width > maxWidth) newLine();
+    x += gap;
+    gap = 0;
+    for (const piece of word) {
+      if (piece.box || x + piece.width <= maxWidth) { place(piece); continue; }
+      // a word longer than the line: split it between characters
+      let part = '';
+      let partWidth = 0;
+      for (const ch of piece.text) {
+        const w = measure(ch, piece.font, size);
+        if (x + partWidth + w > maxWidth && x + partWidth > 0) {
+          if (part) place({ ...piece, text: part, width: partWidth });
+          newLine();
+          part = '';
+          partWidth = 0;
+        }
+        part += ch;
+        partWidth += w;
+      }
+      if (part) place({ ...piece, text: part, width: partWidth });
+    }
+    word = [];
+  };
+  const fit = (box) => (box.width > maxWidth ? scaleBox(box, maxWidth / box.width) : box);
+
+  newLine();
+  for (const token of tokens) {
+    if (token.math !== undefined) {
+      const box = fit(layoutMath(token.math, size));
+      if (!token.display) { word.push({ box, width: box.width }); continue; }
+      endWord();
+      if (line.items.length) newLine();
+      place({ box, width: box.width });
+      line.display = true;
+      newLine();
+      continue;
+    }
+    const face = token.code ? 'F3' : token.bold ? 'F2' : font;
+    for (const part of visible(token.text).split(/(\n|[^\S\n\u00a0]+)/)) {
+      if (!part) continue;
+      if (part === '\n') { endWord(); newLine(); continue; }
+      if (!/[^\s]|\u00a0/.test(part)) {
+        endWord();
+        gap += measure(part.replace(/\t/g, '    '), face, size);
+        continue;
+      }
+      const style = { font: face, italic: token.italic, strike: token.strike };
+      // Chinese, Japanese and Korean text may break between characters, but not before closing punctuation
+      let piece = '';
+      let wasWide = false;
+      const endPiece = () => {
+        if (piece) word.push({ ...style, text: piece, width: measure(piece, face, size) });
+        piece = '';
+      };
+      for (const ch of part) {
+        const wide = isWide(ch);
+        if ((wide || wasWide) && !/[、。，．：；！？）」』】》〉,.!?;:)]/.test(ch)) {
+          endPiece();
+          endWord();
+        }
+        piece += ch;
+        wasWide = wide;
+      }
+      endPiece();
     }
   }
-  if (line) lines.push(line);
-  return lines.length ? lines : [''];
+  endWord();
+  if (lines.length > 1 && !line.items.length) lines.pop();
+  return lines;
 }
 
-const PDF_FONTS = { F1: FONT.regular, F2: FONT.bold, F3: FONT.mono };
-
-function glyphHex(text, fontKey) {
-  const font = PDF_FONTS[fontKey] || FONT.regular;
-  const fallback = font.glyphs['63'] ? font.glyphs['63'][0] : 3;
-  let hex = '';
-  for (const ch of String(text)) {
-    const entry = font.glyphs[String(ch.codePointAt(0))];
-    const gid = entry ? entry[0] : fallback;
-    hex += gid.toString(16).padStart(4, '0');
+function drawLine(pen, line, x, y, size, colour) {
+  for (const item of line.items) {
+    if (item.box) { emitBox(item.box, x + item.x, y, pen, colour); continue; }
+    pen.text(item.text, x + item.x, y, item.font, size, colour, item.italic);
+    if (item.strike) pen.rect(x + item.x, y + size * 0.28, item.width, size * 0.06, colour);
   }
-  return hex;
 }
 
-function fontWidths(font) {
-  const pairs = Object.values(font.glyphs)
-    .sort((a, b) => a[0] - b[0])
-    .map(([gid, width]) => `${gid} [${Math.round((width * 1000) / font.upm)}]`);
-  return '[' + pairs.join(' ') + ']';
-}
-
-function toUnicodeCMap(font) {
-  const entries = Object.entries(font.glyphs)
-    .map(([cp, [gid]]) => `<${gid.toString(16).padStart(4, '0')}> <${Number(cp).toString(16).padStart(4, '0')}>`)
-    .join('\n');
-  return `/CIDInit /ProcSet findresource begin
-12 dict begin
-begincmap
-/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def
-/CMapName /Adobe-Identity-UCS def
-/CMapType 2 def
-1 begincodespacerange
-<0000> <ffff>
-endcodespacerange
-${Object.keys(font.glyphs).length} beginbfchar
-${entries}
-endbfchar
-endcmap
-CMapName currentdict /CMap defineresource pop
-end
-end`;
+/* Code keeps its spaces and wraps only where a line runs out of room. */
+function wrapCode(text, size, maxWidth) {
+  const lines = [];
+  for (const raw of visible(text.replace(/\t/g, '    ')).split('\n')) {
+    let line = '';
+    let width = 0;
+    for (const ch of raw) {
+      const w = measure(ch, 'F3', size);
+      if (width + w > maxWidth) { lines.push(line); line = ''; width = 0; }
+      line += ch;
+      width += w;
+    }
+    lines.push(line);
+  }
+  return lines;
 }
 
 export function toPdf(doc) {
-  const blocks = parseBlocks(bodyMarkdown(doc));
+  const pen = new Pen(doc.title + doc.turns.map((turn) => turn.text).join('\n'));
   const pages = [];
-  let ops = [];
-  let y = PAGE.height - PAGE.margin;
+  const usable = PAGE.width - PAGE.margin * 2;
+  const top = PAGE.height - PAGE.margin;
+  let y = top; // baseline of the next line
 
   const newPage = () => {
-    pages.push(ops);
-    ops = [];
-    y = PAGE.height - PAGE.margin;
+    pages.push(pen.takePage());
+    y = top;
   };
   const need = (height) => {
     if (y - height < PAGE.margin) newPage();
   };
-  const drawText = (text, x, font, size, colour) => {
-    ops.push(`BT ${colour || '0 0 0'} rg /${font} ${size} Tf 1 0 0 1 ${x.toFixed(2)} ${y.toFixed(2)} Tm <${glyphHex(text, font)}> Tj ET`);
+
+  const write = (tokens, { font, size, leading, indent = 0, colour = INK, marker }) => {
+    const lines = layoutTokens(tokens, { font, size, maxWidth: usable - indent });
+    lines.forEach((line, index) => {
+      const pad = line.display ? 5 : 0;
+      const above = Math.max(0, line.ascent - size * 0.95) + pad;
+      const below = Math.max(0, line.descent - size * 0.3) + pad;
+      need(above + leading + below);
+      y -= above;
+      const left = PAGE.margin + indent;
+      const x = line.display ? left + Math.max(0, (usable - indent - line.items[0].width) / 2) : left;
+      if (marker && index === 0) pen.text(marker, left - 5 - measure(marker, 'F1', size), y, 'F1', size, colour);
+      drawLine(pen, line, x, y, size, colour);
+      y -= leading + below;
+    });
   };
-  const writeLines = (lines, font, size, leading, indent = 0, colour) => {
-    for (const line of lines) {
-      need(leading);
-      drawText(line, PAGE.margin + indent, font, size, colour);
-      y -= leading;
+
+  const writeCode = (text, indent) => {
+    const size = 8.5;
+    y -= 4;
+    for (const line of wrapCode(text, size, usable - indent - 16)) {
+      need(12);
+      pen.rect(PAGE.margin + indent, y - 3, usable - indent, 12.2, '0.96 0.965 0.97');
+      if (line) pen.text(line, PAGE.margin + indent + 8, y, 'F3', size, CODE_INK);
+      y -= 12;
     }
+    y -= 8;
   };
 
-  const measure = (text, fontKey, size) => {
-    const font = PDF_FONTS[fontKey] || FONT.regular;
-    let width = 0;
-    for (const ch of String(text)) {
-      const entry = font.glyphs[String(ch.codePointAt(0))];
-      width += (entry ? entry[1] : 600) * (size / font.upm);
-    }
-    return width;
-  };
-
-  /* Plain text and maths on the same flow: maths is laid out as a box and
-     placed inline, or on its own centred line when it is display maths. */
-  const drawRich = (text, fontKey, size, leading, indent, colour, centre) => {
-    const parts = splitMath(String(text));
-    let x = PAGE.margin + (indent || 0);
-    const right = PAGE.width - PAGE.margin;
-    const startLine = () => { need(leading); };
-
-    startLine();
-    for (const part of parts) {
-      if (part.plain !== undefined) {
-        const words = part.plain.split(/(\s+)/).filter((w) => w !== '');
-        for (const word of words) {
-          const w = measure(word, fontKey, size);
-          if (x + w > right && word.trim()) { y -= leading; need(leading); x = PAGE.margin + (indent || 0); }
-          if (word.trim()) drawText(word, x, fontKey, size, colour);
-          x += w;
+  const writeTable = (rows) => {
+    const size = 8.5;
+    const pad = 4;
+    const cols = Math.max(...rows.map((row) => row.length));
+    const colWidth = usable / cols;
+    const border = '0.84 0.86 0.88';
+    const spacing = (line) => Math.max(11, line.ascent + line.descent + 2);
+    let edge = y + 9; // top of the next row
+    rows.forEach((row, r) => {
+      let cells = Array.from({ length: cols }, (_, c) =>
+        layoutTokens(row[c] || [], { font: r === 0 ? 'F2' : 'F1', size, maxWidth: colWidth - pad * 2 }));
+      const heightOf = (lines) => lines.reduce((sum, line) => sum + spacing(line), 0) + pad * 2 - 2;
+      const full = Math.max(...cells.map(heightOf));
+      if (edge - full < PAGE.margin && (full <= top - PAGE.margin || edge - 40 < PAGE.margin)) { newPage(); edge = top; }
+      // a row taller than the page continues on the next one
+      while (cells.some((lines) => lines.length)) {
+        const room = edge - PAGE.margin;
+        const now = cells.map((lines) => {
+          let count = 0;
+          while (count < lines.length && (count === 0 || heightOf(lines.slice(0, count + 1)) <= room)) count++;
+          return lines.slice(0, count);
+        });
+        cells = cells.map((lines, c) => lines.slice(now[c].length));
+        const height = Math.max(...now.map(heightOf));
+        if (r === 0) pen.rect(PAGE.margin, edge - height, usable, height, '0.95 0.96 0.97');
+        now.forEach((lines, c) => {
+          let at = edge - pad;
+          for (const line of lines) {
+            const x = PAGE.margin + c * colWidth + pad;
+            drawLine(pen, line, x, at - Math.max(line.ascent, size * 0.8), size, r === 0 ? '0.05 0.06 0.08' : CODE_INK);
+            at -= spacing(line);
+          }
+        });
+        const right = PAGE.margin + usable;
+        pen.line(PAGE.margin, edge, right, edge, border);
+        pen.line(PAGE.margin, edge - height, right, edge - height, border);
+        for (let c = 0; c <= cols; c++) {
+          const x = PAGE.margin + c * colWidth;
+          pen.line(x, edge, x, edge - height, border);
         }
-        continue;
+        edge -= height;
+        if (cells.some((lines) => lines.length)) { newPage(); edge = top; }
       }
-      const box = layoutMath(part.math, size);
-      if (part.display) {
-        need(box.ascent + box.descent + 14);
-        const baselineY = y - box.ascent;
-        const bx = centre === false ? PAGE.margin + (indent || 0) : Math.max(PAGE.margin, (PAGE.width - box.width) / 2);
-        emitBox(box, bx, baselineY, ops, colour);
-        y = baselineY - box.descent - 14;
-        x = PAGE.margin + (indent || 0);
-        continue;
-      }
-      if (x + box.width > right) { y -= leading; need(leading); x = PAGE.margin + (indent || 0); }
-      emitBox(box, x, y, ops, colour);
-      x += box.width + 2;
-    }
-    y -= leading;
+    });
+    y = edge - 20;
   };
 
-  // title
-  writeLines(wrapText(doc.title, 'F2', 20, PAGE.width - PAGE.margin * 2), 'F2', 20, 25);
+  write(plainTokens(doc.title), { font: 'F2', size: 20, leading: 25 });
   y -= 2;
-  writeLines(wrapText(`Exported from ChatGPT · ${doc.source}`, 'F1', 9, PAGE.width - PAGE.margin * 2), 'F1', 9, 13, 0, '0.42 0.45 0.5');
+  write(plainTokens(`Exported from ChatGPT · ${doc.source}`), { size: 9, leading: 13, colour: '0.42 0.45 0.5' });
   y -= 10;
 
-  for (const block of blocks) {
+  for (const block of docBlocks(doc)) {
+    const indent = (block.quote ? 14 : 0) + (block.indent || 0) * 16;
+    const colour = block.quote ? QUOTE_INK : INK;
     if (block.type === 'h') {
       const size = block.level === 1 ? 17 : block.level === 2 ? 14.5 : 12.5;
       y -= 8;
-      need(size + 10);
-      drawRich(block.text, 'F2', size, size + 6, 0, null);
+      need(size + 30); // keep a heading with the line after it
+      write(block.tokens, { font: 'F2', size, leading: size + 6 });
       y -= 4;
     } else if (block.type === 'p') {
-      drawRich(block.text, 'F1', 10.5, 15, 0, null);
-      y -= 5;
-    } else if (block.type === 'quote') {
-      writeLines(wrapText(block.text, 'F1', 10.5, PAGE.width - PAGE.margin * 2 - 14), 'F1', 10.5, 15, 14, '0.3 0.33 0.38');
+      write(block.tokens, { size: 10.5, leading: 15, indent, colour });
       y -= 5;
     } else if (block.type === 'li') {
-      const indent = 14 + block.depth * 14;
-      const marker = block.ordered ? (block.marker || '1') + '.' : '-';
-      need(15);
-      drawText(marker, PAGE.margin + indent - 10, 'F1', 10.5);
-      writeLines(wrapText(block.text, 'F1', 10.5, PAGE.width - PAGE.margin * 2 - indent), 'F1', 10.5, 15, indent);
+      write(block.tokens, { size: 10.5, leading: 15, indent: indent + 22, colour, marker: block.marker });
       y -= 2;
     } else if (block.type === 'hr') {
       need(12);
-      ops.push(`0.85 0.87 0.9 RG 0.7 w ${PAGE.margin} ${y.toFixed(2)} m ${(PAGE.width - PAGE.margin).toFixed(2)} ${y.toFixed(2)} l S`);
-      y -= 12;
+      pen.line(PAGE.margin, y, PAGE.width - PAGE.margin, y, '0.85 0.87 0.9');
+      y -= 16;
     } else if (block.type === 'code') {
-      const lines = [];
-      for (const raw of block.text.split('\n')) {
-        for (const piece of wrapText(raw || ' ', 'F3', 8.5, PAGE.width - PAGE.margin * 2 - 16)) lines.push(piece);
-      }
-      y -= 4;
-      for (const line of lines) {
-        need(12);
-        ops.push(`0.96 0.965 0.97 rg ${PAGE.margin} ${(y - 3).toFixed(2)} ${(PAGE.width - PAGE.margin * 2).toFixed(2)} 11.5 re f`);
-        drawText(line, PAGE.margin + 8, 'F3', 8.5, '0.12 0.16 0.22');
-        y -= 12;
-      }
-      y -= 8;
+      writeCode(block.text, indent);
     } else if (block.type === 'table') {
-      const rows = [block.header, ...block.rows];
-      const cols = Math.max(...rows.map((row) => row.length));
-      const usable = PAGE.width - PAGE.margin * 2;
-      const colWidth = usable / cols;
-      const size = 8.5;
-      const leading = 11;
-      for (let r = 0; r < rows.length; r++) {
-        const cellLines = [];
-        let height = leading;
-        for (let c = 0; c < cols; c++) {
-          const lines = wrapText(rows[r][c] || '', r === 0 ? 'F2' : 'F1', size, colWidth - 8);
-          cellLines.push(lines);
-          height = Math.max(height, lines.length * leading + 4);
-        }
-        need(height + 2);
-        const top = y;
-        if (r === 0) {
-          ops.push(`0.95 0.96 0.97 rg ${PAGE.margin} ${(top - height + 11).toFixed(2)} ${usable.toFixed(2)} ${(height - 3).toFixed(2)} re f`);
-        }
-        for (let c = 0; c < cols; c++) {
-          let cy = top;
-          for (const line of cellLines[c]) {
-            ops.push(`BT ${r === 0 ? '0.05 0.06 0.08' : '0.12 0.16 0.22'} rg /${r === 0 ? 'F2' : 'F1'} ${size} Tf 1 0 0 1 ${(PAGE.margin + c * colWidth + 4).toFixed(2)} ${cy.toFixed(2)} Tm (${pdfEscape(line)}) Tj ET`);
-            cy -= leading;
-          }
-        }
-        ops.push(`0.84 0.86 0.88 RG 0.6 w ${PAGE.margin} ${(top - height).toFixed(2)} ${usable.toFixed(2)} ${height.toFixed(2)} re S`);
-        for (let c = 1; c < cols; c++) {
-          ops.push(`0.84 0.86 0.88 RG 0.6 w ${(PAGE.margin + c * colWidth).toFixed(2)} ${(top - height).toFixed(2)} m ${(PAGE.margin + c * colWidth).toFixed(2)} ${top.toFixed(2)} l S`);
-        }
-        y = top - height - 1;
-      }
-      y -= 8;
+      writeTable(block.rows);
     }
   }
-  pages.push(ops);
+  newPage();
 
-  // assemble PDF. Text is written as Latin-1 bytes so WinAnsi glyphs
-  // such as the degree sign, middle dot, multiplication sign and superscripts
-  // survive; anything outside Latin-1 is replaced with '?' by pdfEscape.
-  const encoder = {
-    encode(text) {
-      const out = new Uint8Array(text.length);
-      for (let i = 0; i < text.length; i++) out[i] = text.charCodeAt(i) & 0xff;
-      return out;
-    }
-  };
+  return assemblePdf(pages, pen);
+}
+
+function assemblePdf(pages, pen) {
+  const footers = pages.map((_, index) => {
+    const label = `${index + 1} / ${pages.length}`;
+    pen.text(label, PAGE.width - PAGE.margin - measure(label, 'F1', 8), 28, 'F1', 8, '0.6 0.62 0.66');
+    return pen.takePage();
+  });
+
   const parts = [];
   const offsets = [];
   let position = 0;
   const write = (data) => {
-    const bytes = typeof data === 'string' ? encoder.encode(data) : data;
+    // everything but the embedded fonts is ASCII
+    const bytes = typeof data === 'string' ? new TextEncoder().encode(data) : data;
     parts.push(bytes);
     position += bytes.length;
   };
-  const startObject = (number) => {
-    offsets[number - 1] = position;
-    write(number + ' 0 obj\n');
+  const object = (id, dict, stream) => {
+    offsets[id] = position;
+    if (stream === undefined) write(`${id} 0 obj\n${dict}\nendobj\n`);
+    else {
+      write(`${id} 0 obj\n<< /Length ${stream.length} ${dict} >>\nstream\n`);
+      write(stream);
+      write('\nendstream\nendobj\n');
+    }
+    return id;
   };
 
-  write('%PDF-1.4\n%\u00e2\u00e3\u00cf\u00d3\n');
-  startObject(1);
-  write('<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
-  // Type0 / Identity-H fonts carrying the subsetted DejaVu faces.
-  const fontKeys = ['F1', 'F2', 'F3'];
-  const fontBase = 3;
-  const perFont = 5; // Type0, CIDFont, descriptor, FontFile2, ToUnicode
-  const fontObjects = {};
-  fontKeys.forEach((key, index) => { fontObjects[key] = fontBase + index * perFont; });
-  const firstPageObject = fontBase + fontKeys.length * perFont;
-  const kids = pages.map((_, i) => (firstPageObject + i * 2) + ' 0 R').join(' ');
-  startObject(2);
-  write(`<< /Type /Pages /Count ${pages.length} /Kids [${kids}] >>\nendobj\n`);
-
-  const fontFiles = { F1: 'DejaVuSans', F2: 'DejaVuSans-Bold', F3: 'DejaVuSansMono' };
-  fontKeys.forEach((key) => {
-    const font = PDF_FONTS[key];
-    const base = fontObjects[key];
-    const cid = base + 1;
-    const descriptor = base + 2;
-    const file = base + 3;
-    const toUni = base + 4;
-    const bytes = Buffer.from(font.base64, 'base64');
-    startObject(base);
-    write(`<< /Type /Font /Subtype /Type0 /BaseFont /${fontFiles[key]} /Encoding /Identity-H ` +
-      `/DescendantFonts [${cid} 0 R] /ToUnicode ${toUni} 0 R >>\nendobj\n`);
-    startObject(cid);
-    write(`<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${fontFiles[key]} ` +
-      `/CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> ` +
-      `/FontDescriptor ${descriptor} 0 R /DW 1000 /W ${fontWidths(font)} /CIDToGIDMap /Identity >>\nendobj\n`);
-    startObject(descriptor);
-    write(`<< /Type /FontDescriptor /FontName /${fontFiles[key]} /Flags 4 ` +
-      `/FontBBox [-1021 -463 1793 1232] /ItalicAngle 0 /Ascent 928 /Descent -236 /CapHeight 700 /StemV 80 ` +
-      `/FontFile2 ${file} 0 R >>\nendobj\n`);
-    startObject(file);
-    write(`<< /Length ${bytes.length} /Length1 ${bytes.length} >>\nstream\n`);
-    write(bytes);
-    write('\nendstream\nendobj\n');
-    const cmap = toUnicodeCMap(font);
-    startObject(toUni);
-    write(`<< /Length ${Buffer.byteLength(cmap, 'latin1')} >>\nstream\n${cmap}\nendstream\nendobj\n`);
+  write('%PDF-1.5\n');
+  write(new Uint8Array([0x25, 0xe2, 0xe3, 0xcf, 0xd3, 0x0a]));
+  let next = 3; // 1 is the catalog, 2 the page tree
+  const add = (dict, stream) => object(next++, dict, stream);
+  const fonts = pen.writeFonts(add);
+  const kids = pages.map((ops, index) => {
+    const content = add('', [...ops, ...footers[index]].join('\n'));
+    return add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] ` +
+      `/Resources << /Font << ${fonts} >> >> /Contents ${content} 0 R >>`);
   });
+  const info = add('<< /Producer (Exportly) /Creator (Exportly web) >>');
+  object(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  object(2, `<< /Type /Pages /Count ${kids.length} /Kids [${kids.map((id) => id + ' 0 R').join(' ')}] >>`);
 
-  pages.forEach((pageOps, index) => {
-    const pageNumber = firstPageObject + index * 2;
-    const contentNumber = pageNumber + 1;
-    const footer = `BT 0.6 0.62 0.66 rg /F1 8 Tf 1 0 0 1 ${(PAGE.width - PAGE.margin - 40).toFixed(2)} 28 Tm (${index + 1} / ${pages.length}) Tj ET`;
-    const content = pageOps.join('\n') + '\n' + footer + '\n';
-    startObject(pageNumber);
-    write(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PAGE.width} ${PAGE.height}] ` +
-      `/Resources << /Font << /F1 ${fontObjects.F1} 0 R /F2 ${fontObjects.F2} 0 R /F3 ${fontObjects.F3} 0 R >> >> ` +
-      `/Contents ${contentNumber} 0 R >>\nendobj\n`);
-    startObject(contentNumber);
-    write(`<< /Length ${encoder.encode(content).length} >>\nstream\n${content}endstream\nendobj\n`);
-  });
+  const xref = position;
+  write(`xref\n0 ${next}\n0000000000 65535 f \n`);
+  for (let id = 1; id < next; id++) write(String(offsets[id]).padStart(10, '0') + ' 00000 n \n');
+  write(`trailer\n<< /Size ${next} /Root 1 0 R /Info ${info} 0 R >>\nstartxref\n${xref}\n%%EOF\n`);
 
-  const infoNumber = firstPageObject + pages.length * 2;
-  startObject(infoNumber);
-  write('<< /Producer (Exportly) /Creator (Exportly web) >>\nendobj\n');
-
-  const xrefPosition = position;
-  const total = infoNumber + 1;
-  let xref = `xref\n0 ${total}\n0000000000 65535 f \n`;
-  for (let i = 0; i < infoNumber; i++) xref += String(offsets[i] || 0).padStart(10, '0') + ' 00000 n \n';
-  write(xref);
-  write(`trailer\n<< /Size ${total} /Root 1 0 R /Info ${infoNumber} 0 R >>\nstartxref\n${xrefPosition}\n%%EOF\n`);
-
-  const size = parts.reduce((sum, part) => sum + part.length, 0);
-  const out = new Uint8Array(size);
+  const out = new Uint8Array(position);
   let at = 0;
   for (const part of parts) { out.set(part, at); at += part.length; }
   return out;
 }
+
 
 /* ------------------------------------------------------------------ *
  * Page
@@ -1080,13 +1086,26 @@ export function jsonError(message, status) {
   });
 }
 
+const oneLine = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : '');
+
+/* Our own errors carry a status and a plain sentence; anything else is a bug and stays vague. */
+export function errorResponse(err) {
+  if (err instanceof HttpError) return jsonError(err.message, err.status);
+  console.error(err);
+  return jsonError('Something went wrong.', 500);
+}
+
 export async function buildDoc(body) {
   const given = body && (Array.isArray(body.turns) ? body.turns : (Array.isArray(body.messages) ? body.messages : null));
   if (given && given.length) {
-    return { title: body.title || 'ChatGPT conversation', source: body.source || 'pasted text', turns: given, exportedAt: new Date() };
+    const turns = given
+      .filter((turn) => turn && typeof turn.text === 'string' && turn.text.trim())
+      .map((turn) => ({ role: turn.role === 'user' ? 'user' : 'assistant', text: turn.text.replace(/\r\n?/g, '\n') }));
+    if (!turns.length) throw new HttpError(400, 'Those messages have no text.');
+    return { title: oneLine(body.title) || 'ChatGPT conversation', source: oneLine(body.source) || 'pasted text', turns, exportedAt: new Date() };
   }
   if (body && typeof body.text === 'string' && body.text.trim()) {
-    return { title: body.title || 'Pasted answer', source: 'pasted text', turns: [{ role: 'assistant', text: body.text }], exportedAt: new Date() };
+    return { title: oneLine(body.title) || 'Pasted answer', source: 'pasted text', turns: [{ role: 'assistant', text: body.text.replace(/\r\n?/g, '\n') }], exportedAt: new Date() };
   }
   const found = classifyLink(body && body.url);
   if (found.kind === 'private') {

@@ -1,4 +1,4 @@
-import { buildDoc, toMarkdown, jsonError } from '../_lib/convert.js';
+import { buildDoc, toMarkdown, jsonError, errorResponse } from '../_lib/convert.js';
 
 export async function onRequestPost({ request }) {
   let body;
@@ -19,7 +19,7 @@ export async function onRequestPost({ request }) {
       messages: doc.turns
     }), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
   } catch (err) {
-    return jsonError(err.message || 'Something went wrong.', err.status || 500);
+    return errorResponse(err);
   }
 }
 
