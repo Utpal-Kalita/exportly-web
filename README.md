@@ -71,15 +71,16 @@ Pro users get a checkbox to remove it. There are no accounts or payments yet, so
 
 - `chatgpt.com/share/<id>` reads `https://chatgpt.com/backend-api/share/<id>`.
 - `chatgpt.com/s/t_<hash>` reads `https://chatgpt.com/backend-api/share/post/<id>`: a shared post, whose `attachments[].messages[]` are the turns.
-- A private `/c/` link, a dead link, the wrong host or plain junk each get one plain sentence.
+- `gemini.google.com/share/<id>` and `g.co/gemini/share/<id>` read the `ujx1Bf` call of Gemini's own page; `share.gemini.google/<short>` redirects to such a link first.
+- A private `/c/` or `/app/` link, a dead link, the wrong host or plain junk each get one plain sentence.
 
-Both endpoints are undocumented. If OpenAI changes them, update `functions/_lib/import.js` and `src/import/chatgpt.js`.
+These are the requests a signed-out visitor's browser makes, sent without cookies. They are undocumented. If one changes, update `functions/_lib/import.js` and the reader in `src/import/`.
 
 | | Share link | Pasted text | File |
 |---|---|---|---|
 | ChatGPT | yes | yes | data export (.zip, .json) |
 | Claude | no | yes | data export (.zip, .json) |
-| Gemini | no | yes | .md or .txt |
+| Gemini | yes | yes | .md or .txt |
 
 The readers for the data exports follow published descriptions of the formats. They have not been tried on a real export yet.
 

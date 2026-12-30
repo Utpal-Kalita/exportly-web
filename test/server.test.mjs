@@ -21,6 +21,37 @@ test('a share link becomes a conversation', async () => {
   assert.deepEqual((await response.json()).messages, [{ role: 'user', text: 'Hi' }, { role: 'assistant', text: '**Yes**' }]);
 });
 
+test('a Gemini share link becomes a conversation, also through its short address', async () => {
+  const id = '0123456789abcdef0123456789abcdef';
+  const turn = (question, extra, answers, chosen) => [['c'], null, [[question, 0, null, extra], 2], [answers.map(([key, text]) => [key, [text]]), null, null, chosen]];
+  const share = [null, [turn('Hi', null, [['a', 'Old'], ['b', '**Yes** [cite: 1, 2]\n\nhttp://googleusercontent.com/image_generation_content/0']], 'b'), turn('More', [['file']], [['c', 'Fine']], 'c')], [false, 'Title']];
+  const reply = (data, error) => new Response(`)]}'\n\n10\n${JSON.stringify([['wrb.fr', 'ujx1Bf', data && JSON.stringify([data]), null, null, error, 'generic']])}\n25\n[["e",4]]`);
+  let location = `https://gemini.google.com/share/${id}?skid=1`;
+  let answer = () => reply(share);
+  const asked = [];
+  globalThis.fetch = async (url, options = {}) => {
+    asked.push(new URL(url).hostname);
+    if (asked[asked.length - 1] === 'share.gemini.google') { assert.equal(options.redirect, 'manual'); return new Response(null, { status: 301, headers: { location } }); }
+    assert.match(new URLSearchParams(options.body).get('f.req'), new RegExp(id));
+    return answer();
+  };
+  const read = async (url) => { const response = await post('/api/import', { url }); return { status: response.status, ...(await response.json()) }; };
+  const found = await read('https://share.gemini.google/AbCdEf123');
+  assert.deepEqual([found.status, found.title, found.assistant, found.source], [200, 'Title', 'Gemini', `https://gemini.google.com/share/${id}`]);
+  assert.deepEqual(found.messages.map(({ text }) => text), ['Hi', '**Yes**\n\n[Image not included: Gemini does not hand it over with the conversation.]', 'More', 'Fine']);
+  assert.match(found.notices[0], /Files you gave to Gemini/);
+  assert.equal((await read(`https://g.co/gemini/share/${id}`)).status, 200);
+  answer = () => reply(null, [5]);
+  assert.match((await read(`https://gemini.google.com/share/${id}`)).error, /no longer works/);
+  answer = () => new Response('<html>');
+  assert.equal((await read(`https://gemini.google.com/share/${id}`)).status, 502);
+  asked.length = 0;
+  location = 'http://169.254.169.254/share/0123456789abcdef';
+  assert.equal((await read('https://share.gemini.google/AbCdEf123')).status, 404);
+  assert.deepEqual(asked, ['share.gemini.google'], 'a redirect elsewhere is not followed');
+  assert.match((await read('https://gemini.google.com/app/0123456789abcdef')).error, /private/);
+});
+
 test('links that cannot be read get a clear answer and are not fetched', async () => {
   globalThis.fetch = async () => { throw new Error('must not fetch'); };
   for (const [url, words] of [['https://chatgpt.com/c/6a55a5a4-9e00', /private/], ['https://evil.example/share/6a55a5a4-9e00', /share link/], ['', /share link/], ['http://169.254.169.254/', /share link/]]) {

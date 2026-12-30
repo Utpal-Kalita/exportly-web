@@ -186,6 +186,43 @@ function docFromShare(json2, sourceUrl) {
   return { title: betterTitle(title, turns), source: sourceUrl, messages: turns, notices };
 }
 
+// src/import/gemini.js
+var NOT_FOUND = 5;
+function readReply(text) {
+  for (const line of text.split("\n")) {
+    if (!line.startsWith("[[")) continue;
+    const reply = JSON.parse(line).find((entry) => Array.isArray(entry) && entry[0] === "wrb.fr");
+    if (!reply) continue;
+    if (typeof reply[2] === "string") return { share: (JSON.parse(reply[2]) || [])[0] };
+    return { error: Array.isArray(reply[5]) ? reply[5][0] : 0 };
+  }
+  return { error: 0 };
+}
+var PLACEHOLDER = /^[ \t]*https?:\/\/googleusercontent\.com\/(\w+)\/\d+[ \t]*$/gm;
+var clean = (text) => text.replace(/\r\n/g, "\n").replace(PLACEHOLDER, (all, kind) => /image/.test(kind) ? "[Image not included: Gemini does not hand it over with the conversation.]" : "[Part of this answer is not included: Gemini does not hand it over with the conversation.]").replace(/\[cite_start\]|[ \t]?\[cite: ?[\d, ]+\]/g, "").trim();
+function docFromGemini(share, source) {
+  const messages = [];
+  let attached = false;
+  for (const turn of Array.isArray(share) && share[1] || []) {
+    const [, , asked, answered] = Array.isArray(turn) ? turn : [];
+    const question = asked && asked[0] && asked[0][0];
+    if (asked && asked[0] && asked[0].slice(1).some((extra) => Array.isArray(extra) && extra.length)) attached = true;
+    if (typeof question === "string" && question.trim()) messages.push({ role: "user", text: question.trim() });
+    const candidates = answered && Array.isArray(answered[0]) && answered[0] || [];
+    const chosen = candidates.find((candidate) => candidate && candidate[0] === answered[3]) || candidates[0];
+    const answer = chosen && chosen[1] && chosen[1][0];
+    if (typeof answer === "string" && clean(answer)) messages.push({ role: "assistant", text: clean(answer) });
+  }
+  const title = share && share[2] && share[2][1];
+  return {
+    title: typeof title === "string" && title.trim() || "Gemini conversation",
+    source,
+    assistant: "Gemini",
+    messages,
+    notices: attached ? ["Files you gave to Gemini are not in the shared link, so they are not in the document."] : []
+  };
+}
+
 // functions/_lib/import.js
 var ALLOWED_HOSTS = /* @__PURE__ */ new Set(["chatgpt.com", "www.chatgpt.com", "chat.openai.com"]);
 function classifyLink(raw) {
@@ -201,6 +238,15 @@ function classifyLink(raw) {
     const post3 = text.match(/\/s\/(t_[A-Za-z0-9]+)/);
     if (post3) return { kind: "postshare", id: post3[1] };
     return { kind: "garbage" };
+  }
+  if (url.hostname === "share.gemini.google") {
+    const short = url.pathname.match(/^\/([A-Za-z0-9_-]{6,40})\/?$/);
+    return short ? { kind: "gemini-short", id: short[1] } : { kind: "garbage" };
+  }
+  if (url.hostname === "gemini.google.com" || url.hostname === "g.co") {
+    const share2 = url.pathname.match(/\/share\/([0-9a-f]{8,64})\/?$/);
+    if (share2) return { kind: "gemini", id: share2[1] };
+    return { kind: /\/app\/[0-9a-f]+/.test(url.pathname) ? "gemini-private" : "garbage" };
   }
   if (!ALLOWED_HOSTS.has(url.hostname)) return { kind: "garbage" };
   const share = url.pathname.match(/\/share\/([A-Za-z0-9-]{8,})/);
@@ -231,13 +277,53 @@ async function fetchJson(path) {
     throw new HttpError(502, "ChatGPT sent something unreadable for that link. Paste the text instead.");
   }
 }
+var GONE = "This share link no longer works. It may have been deleted. Create a new link in Gemini, or paste the text instead.";
+async function askGemini(url, options) {
+  try {
+    return await fetch(url, { ...options, signal: AbortSignal.timeout(2e4) });
+  } catch (err) {
+    throw new HttpError(502, "Gemini did not answer. Try again, or paste the text instead.");
+  }
+}
+async function followShort(id) {
+  const response = await askGemini(`https://share.gemini.google/${id}`, { redirect: "manual" });
+  const found = classifyLink(response.headers.get("location"));
+  if (found.kind !== "gemini") throw new HttpError(404, GONE);
+  return found.id;
+}
+async function readGemini(id) {
+  const call = JSON.stringify([[["ujx1Bf", JSON.stringify([null, id, [4]]), null, "generic"]]]);
+  const response = await askGemini("https://gemini.google.com/_/BardChatUi/data/batchexecute?rpcids=ujx1Bf&rt=c", {
+    method: "POST",
+    headers: { "content-type": "application/x-www-form-urlencoded;charset=UTF-8" },
+    body: new URLSearchParams({ "f.req": call }).toString()
+  });
+  if (!response.ok) throw new HttpError(502, `Gemini refused that link (${response.status}). Try again later, or paste the text instead.`);
+  let reply;
+  try {
+    reply = readReply(await response.text());
+  } catch (err) {
+    throw new HttpError(502, "Gemini sent something unreadable for that link. Paste the text instead.");
+  }
+  if (reply.error === NOT_FOUND) throw new HttpError(404, GONE);
+  if (!reply.share) throw new HttpError(502, "Gemini did not hand over that conversation. Try again later, or paste the text instead.");
+  return docFromGemini(reply.share, `https://gemini.google.com/share/${id}`);
+}
 async function importLink(raw) {
   const found = classifyLink(raw);
+  if (found.kind === "gemini-private") {
+    throw new HttpError(400, "That's a private conversation link. In Gemini choose Share conversation and copy that link, or paste the text instead.");
+  }
+  if (found.kind.startsWith("gemini")) {
+    const shared = await readGemini(found.kind === "gemini-short" ? await followShort(found.id) : found.id);
+    if (!shared.messages.length) throw new HttpError(422, "That conversation has no readable messages. Paste the text instead.");
+    return shared;
+  }
   if (found.kind === "private") {
     throw new HttpError(400, "That's a private conversation link. In ChatGPT choose Share and copy that link, or paste the text instead.");
   }
   if (found.kind === "garbage") {
-    throw new HttpError(400, "That doesn't look like a ChatGPT share link. It should start with chatgpt.com/share/ or chatgpt.com/s/.");
+    throw new HttpError(400, "That doesn't look like a share link from ChatGPT or Gemini. It should start with chatgpt.com/share/, chatgpt.com/s/, gemini.google.com/share/ or share.gemini.google/.");
   }
   const link = found.kind === "share" ? `https://chatgpt.com/share/${found.id}` : `https://chatgpt.com/s/${found.id}`;
   const doc = found.kind === "share" ? docFromShare(await fetchJson(found.id), link) : docFromPostShare(await fetchJson("post/" + found.id), link);

@@ -12,7 +12,7 @@ import { readZip } from './zip.js';
 export const ASSISTANTS = [
   { name: 'ChatGPT', link: /^https?:\/\/(?:www\.)?(?:chatgpt\.com|chat\.openai\.com)\/\S+/i, readable: true, export: chatgptExport },
   { name: 'Claude', link: /^https?:\/\/(?:www\.)?claude\.(?:ai|com)\/\S+/i, readable: false, export: claudeExport },
-  { name: 'Gemini', link: /^https?:\/\/(?:gemini\.google\.com|share\.gemini\.google|g\.co\/gemini)\/\S+/i, readable: false }
+  { name: 'Gemini', link: /^https?:\/\/(?:gemini\.google\.com|share\.gemini\.google|g\.co\/gemini)\/\S+/i, readable: true }
 ];
 
 export const assistantOf = (url) => ASSISTANTS.find(({ link }) => link.test(url.trim()));
