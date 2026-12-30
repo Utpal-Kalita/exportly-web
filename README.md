@@ -81,4 +81,9 @@ Both endpoints are undocumented. If OpenAI changes them, `functions/_lib/import.
 
 ## Deploy
 
-`npx wrangler pages deploy public --project-name exportly`, or upload `public/` in the Cloudflare dashboard (Workers & Pages -> `exportly` -> Create deployment). `_worker.js` must be inside the uploaded folder. No compatibility flags are needed.
+```
+npx wrangler login
+npx wrangler pages deploy public --project-name exportly --branch main
+```
+
+`--branch` must name the project's production branch in Cloudflare; any other name publishes a preview instead. The dashboard upload no longer works: it takes at most 1,000 files, and the document fonts make this more. No compatibility flags are needed.
