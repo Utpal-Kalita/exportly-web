@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import worker from '../public/_worker.js';
 
 const root = fileURLToPath(new URL('../public/', import.meta.url));
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.woff2': 'font/woff2', '.ttf': 'font/ttf', '.svg': 'image/svg+xml', '.webp': 'image/webp', '.png': 'image/png', '.txt': 'text/plain; charset=utf-8', '.xml': 'application/xml; charset=utf-8' };
 const ASSETS = {
   async fetch(request) {
     const path = normalize(decodeURIComponent(new URL(request.url).pathname));
@@ -15,7 +15,7 @@ const ASSETS = {
     try {
       return new Response(await readFile(file), { headers: { 'content-type': TYPES[extname(file)] || 'application/octet-stream' } });
     } catch (err) {
-      return new Response('Not found', { status: 404 });
+      return new Response(await readFile(join(root, '404.html')), { status: 404, headers: { 'content-type': TYPES['.html'] } });
     }
   }
 };

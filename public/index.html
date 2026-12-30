@@ -4,10 +4,22 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https:; frame-src 'self'; base-uri 'self'; form-action 'none'">
-<title>Exportly: ChatGPT conversations as PDF and Word documents</title>
-<meta name="description" content="Turn a ChatGPT conversation into a beautifully formatted PDF, an editable Word document or Markdown. Paste a share link, choose a style and download.">
+<title>Exportly: ChatGPT, Gemini and Claude chats as PDF and Word</title>
+<meta name="description" content="Turn a ChatGPT, Gemini or Claude conversation into a well-designed PDF, an editable Word document or Markdown. Free, and made in your browser.">
+<link rel="canonical" href="https://exportly.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Exportly">
+<meta property="og:url" content="https://exportly.pages.dev/">
+<meta property="og:title" content="Your AI chats, beautifully documented">
+<meta property="og:description" content="Turn a ChatGPT, Gemini or Claude conversation into a PDF, Word or Markdown document.">
+<meta property="og:image" content="https://exportly.pages.dev/assets/site/social.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Three exported pages in different styles beside the words: Your AI chats, beautifully documented.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#131517">
 <link rel="icon" href="/assets/site/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/site/icon.png">
 <link rel="stylesheet" href="/assets/site/font.css">
 <link rel="stylesheet" href="/assets/site/site.css">
 <script type="module" src="/assets/app/app.js"></script>
@@ -18,18 +30,23 @@
 <div class="dark">
 <header class="nav wrap">
   <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
-  <nav aria-label="Main">
+  <button type="button" class="plain" id="menu" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav id="site-nav" aria-label="Main">
     <a href="#how">How it works</a>
+    <a href="#template-gallery">Templates</a>
     <a href="#features">Features</a>
     <a href="#faq">FAQ</a>
   </nav>
   <a class="private" href="#privacy"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.2 2.8 3.1v4.2c0 3.3 2.1 6 5.2 7.5 3.1-1.5 5.2-4.2 5.2-7.5V3.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Made in your browser</a>
 </header>
+</div>
 
-<main id="tool" class="hero wrap" data-step="import">
+<main>
+<div class="dark">
+<div id="tool" class="hero wrap" data-step="import">
   <div class="intro">
-    <h1>Your ChatGPT conversations, beautifully documented.</h1>
-    <p class="lede">Turn any ChatGPT conversation into beautifully formatted PDFs, Word documents and more. Just paste a link and export. Gemini links work too, and Claude works with pasted text.</p>
+    <h1>Your AI chats, beautifully documented.</h1>
+    <p class="lede">Paste a ChatGPT or Gemini link, or text copied from Claude. Download a PDF, a Word document or Markdown.</p>
   </div>
 
   <section class="import" aria-label="Import a conversation">
@@ -38,6 +55,7 @@
       <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1">Pasted text</button>
       <button type="button" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false" tabindex="-1">File</button>
     </div>
+    <noscript><p class="no-script">Exportly makes documents in your browser, so it needs JavaScript. Turn it on in your browser settings, then reload this page.</p></noscript>
     <form id="link-form" novalidate>
       <div id="panel-link" role="tabpanel" aria-labelledby="tab-link">
         <div class="urlbar">
@@ -78,7 +96,7 @@
   <section class="workspace" aria-labelledby="work-title" hidden>
     <div class="work-head">
       <div>
-        <h2 id="work-title" tabindex="-1"></h2>
+        <h1 id="work-title" tabindex="-1"></h1>
         <p id="work-meta"></p>
       </div>
       <div class="work-actions">
@@ -105,8 +123,8 @@
       </div>
       <div>
         <p class="label" id="type-label">Document type</p>
-        <button type="button" class="chosen" id="type-open" aria-labelledby="type-label type-name" aria-haspopup="dialog">
-          <img id="type-picture" src="/assets/site/styles/professional.webp" alt="" width="44" height="58">
+        <button type="button" class="chosen" id="type-open" aria-labelledby="type-label type-open" aria-haspopup="dialog">
+          <img id="type-picture" src="/assets/site/styles/aesthetic.webp" alt="" width="44" height="58">
           <span><strong id="type-name"></strong><span id="type-use"></span></span>
           <span class="change">Change</span>
         </button>
@@ -145,9 +163,10 @@
       <button type="button" class="quiet" data-preview>Preview document</button>
     </div>
   </section>
-</main>
+</div>
 </div>
 
+<div id="about">
 <section class="styles wrap" id="styles">
   <div class="head">
     <h2>One conversation, six ways to set it</h2>
@@ -158,8 +177,7 @@
       <div class="viewer" id="sample-viewer" tabindex="0" role="region" aria-label="Sample document in the selected style"></div>
       <div class="stage-foot">
         <p><strong id="style-name"></strong><span id="style-use"></span></p>
-        <button type="button" class="primary" data-preview data-needs-import>Preview document</button>
-        <a class="primary" href="#tool" id="to-tool">Import a conversation</a>
+        <a class="primary" href="#tool">Import a conversation</a>
       </div>
     </div>
     <fieldset class="gallery"><legend class="hidden">Document style</legend><div data-styles="gallery"></div></fieldset>
@@ -234,6 +252,8 @@
     <details><summary>Why is a picture missing?</summary><p>Shared links do not give access to pictures that were uploaded or generated in the chat. The document marks the place where each one was.</p></details>
   </div>
 </section>
+</div>
+</main>
 
 <footer class="dark">
   <div class="wrap">

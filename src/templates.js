@@ -134,6 +134,7 @@ http://192.168.1.20:8000
   },
   {
     id: 'ebook-writing', purpose: 'ebook', theme: 'ebook', name: 'Short ebook', use: 'A cover, contents and chapters to fill',
+    picture: 1, // its contents page; the cover alone looks empty
     title: 'Writing every day', text: text`
 # Introduction
 Most people who want to write do not lack ideas. They lack a time and a place. This short book is about finding both.

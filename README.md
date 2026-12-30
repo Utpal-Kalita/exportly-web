@@ -20,12 +20,13 @@ pasted text ─────────┴─ conversation ─ document model �
 - **One model.** `src/document/` parses messages into blocks and inline tokens. Every format renders from it.
 - **One page list.** The browser lays the document out in a hidden frame that cannot run scripts. `pages.js` divides the result into pages. The PDF and the preview draw that same list, so the preview is the exported page.
 - **One set of styles.** `themes.js` holds the six styles, used by the PDF, the Word file and the previews.
-- **The server** only does what other sites do not allow a browser to do: `POST /api/import` reads a share link and `POST /api/image` fetches a picture whose host refuses direct access. It stores nothing. Pasted text and chosen files are never sent.
+- **The server** only does what other sites do not allow a browser to do: `POST /api/import` reads a share link and `POST /api/image` fetches a picture whose host refuses direct access. It stores nothing, and allows each address a limited number of requests a minute; the count is per running copy of the worker, so it is no defence against a large attack. It also adds the security headers to every page. Pasted text and chosen files are never sent.
 
 ## Layout
 
 ```
 public/index.html            the page and the tool
+public/404.html, robots.txt, sitemap.xml   update the last one with a new page
 public/_worker.js            generated from functions/
 public/assets/app/           generated from src/
 public/assets/doc/           document fonts and KaTeX (see the licences there)

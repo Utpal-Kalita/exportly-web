@@ -32,3 +32,16 @@ export function post(handler) {
     }
   };
 }
+
+/* Allows each address `most` requests a minute. The counts live in the memory of one running copy of the
+ * worker, so this stops a runaway script, not a large attack. */
+export function limited(most, handler) {
+  let counts = new Map();
+  let since = 0;
+  return (request) => {
+    const from = request.headers.get('cf-connecting-ip');
+    if (Date.now() - since > 60000) { counts = new Map(); since = Date.now(); }
+    if (from) counts.set(from, (counts.get(from) || 0) + 1);
+    return counts.get(from) > most ? json({ error: 'That was a lot of requests. Wait a minute and try again.' }, 429) : handler(request);
+  };
+}

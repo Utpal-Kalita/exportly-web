@@ -32,6 +32,19 @@ function post(handler) {
     }
   };
 }
+function limited(most, handler) {
+  let counts = /* @__PURE__ */ new Map();
+  let since = 0;
+  return (request) => {
+    const from = request.headers.get("cf-connecting-ip");
+    if (Date.now() - since > 6e4) {
+      counts = /* @__PURE__ */ new Map();
+      since = Date.now();
+    }
+    if (from) counts.set(from, (counts.get(from) || 0) + 1);
+    return counts.get(from) > most ? json({ error: "That was a lot of requests. Wait a minute and try again." }, 429) : handler(request);
+  };
+}
 
 // src/import/chatgpt.js
 function stripMarkers(text) {
@@ -223,20 +236,21 @@ function docFromGemini(share, source) {
   };
 }
 
+// src/import/link.js
+function addressIn(text) {
+  const found = /(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}\/[^\s<>"']*/i.exec(String(text || ""));
+  if (!found) return "";
+  const address = found[0].replace(/[).,;:!?\]]+$/, "");
+  return /^https?:/i.test(address) ? address : `https://${address}`;
+}
+
 // functions/_lib/import.js
 var ALLOWED_HOSTS = /* @__PURE__ */ new Set(["chatgpt.com", "www.chatgpt.com", "chat.openai.com"]);
 function classifyLink(raw) {
-  const text = String(raw || "").trim();
-  if (!text) return { kind: "garbage" };
   let url;
   try {
-    url = new URL(text);
+    url = new URL(addressIn(raw));
   } catch (err) {
-    const share2 = text.match(/share\/([A-Za-z0-9-]{8,})/);
-    if (share2) return { kind: "share", id: share2[1] };
-    if (/\/c\/[A-Za-z0-9-]{8,}/.test(text)) return { kind: "private" };
-    const post3 = text.match(/\/s\/(t_[A-Za-z0-9]+)/);
-    if (post3) return { kind: "postshare", id: post3[1] };
     return { kind: "garbage" };
   }
   if (url.hostname === "share.gemini.google") {
@@ -246,12 +260,12 @@ function classifyLink(raw) {
   if (url.hostname === "gemini.google.com" || url.hostname === "g.co") {
     const share2 = url.pathname.match(/\/share\/([0-9a-f]{8,64})\/?$/);
     if (share2) return { kind: "gemini", id: share2[1] };
-    return { kind: /\/app\/[0-9a-f]+/.test(url.pathname) ? "gemini-private" : "garbage" };
+    return { kind: /\/(?:app|gem\/[^/]+)\/[0-9a-f]+/.test(url.pathname) ? "gemini-private" : "garbage" };
   }
   if (!ALLOWED_HOSTS.has(url.hostname)) return { kind: "garbage" };
   const share = url.pathname.match(/\/share\/([A-Za-z0-9-]{8,})/);
   if (share) return { kind: "share", id: share[1] };
-  if (/^\/c\/[A-Za-z0-9-]{8,}/.test(url.pathname)) return { kind: "private" };
+  if (/^(?:\/g\/[^/]+)?\/c\/[A-Za-z0-9-]{8,}/.test(url.pathname)) return { kind: "private" };
   const post2 = url.pathname.match(/^\/s\/(t_[A-Za-z0-9]+)/);
   if (post2) return { kind: "postshare", id: post2[1] };
   return { kind: "garbage" };
@@ -407,8 +421,8 @@ async function readLimited(response, limit = LIMITS.bytes) {
 
 // functions/worker.js
 var ROUTES = {
-  "/api/import": post(async ({ url }) => json(await importLink(url))),
-  "/api/image": post(async ({ url }) => fetchImage(url))
+  "/api/import": limited(20, post(async ({ url }) => json(await importLink(url)))),
+  "/api/image": limited(300, post(async ({ url }) => fetchImage(url)))
 };
 async function fetchImage(raw) {
   let target = raw;
@@ -438,15 +452,23 @@ async function fetchImage(raw) {
   }
   throw new HttpError(502, "Its website redirected too often.");
 }
+var HEADERS = {
+  "content-security-policy": "frame-ancestors 'self'",
+  "x-frame-options": "SAMEORIGIN",
+  "x-content-type-options": "nosniff",
+  "referrer-policy": "strict-origin-when-cross-origin",
+  "permissions-policy": "camera=(), microphone=(), geolocation=()",
+  "strict-transport-security": "max-age=31536000"
+};
 var worker_default = {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (ROUTES[pathname]) return ROUTES[pathname](request);
     const response = await env.ASSETS.fetch(request);
-    if (!response.ok || !pathname.startsWith("/assets/doc/")) return response;
-    const kept = new Response(response.body, response);
-    kept.headers.set("cache-control", "public, max-age=604800");
-    return kept;
+    const sent = new Response(response.body, response);
+    for (const [name, value] of Object.entries(HEADERS)) sent.headers.set(name, value);
+    if (response.ok && pathname.startsWith("/assets/doc/")) sent.headers.set("cache-control", "public, max-age=604800");
+    return sent;
   }
 };
 export {

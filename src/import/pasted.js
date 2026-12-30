@@ -21,7 +21,11 @@ function speakers(lines, pattern) {
   return marks;
 }
 
+/* Nothing to see: spaces, line breaks and invisible characters. */
+export const isBlank = (text) => !/[^\s\u00ad\u200b-\u200f\u2060-\u2064]/.test(text);
+
 export function parsePasted(text, { title, source = 'Pasted text' } = {}) {
+  if (isBlank(text)) throw new Error('There is no text in that.');
   const clean = text.replace(/^\ufeff/, '').replace(/\r\n?/g, '\n');
   const lines = clean.split('\n');
   let marks = speakers(lines, SAID);
@@ -30,7 +34,7 @@ export function parsePasted(text, { title, source = 'Pasted text' } = {}) {
     if (!marks.length || !isPerson(marks[0].name) || marks.every(({ name }) => isPerson(name))) marks = [];
   }
   const messages = [];
-  const add = (role, part) => { if (part.trim()) messages.push({ role, text: part.replace(/^\n+|\s+$/g, '') }); };
+  const add = (role, part) => { if (!isBlank(part)) messages.push({ role, text: part.replace(/^\n+|\s+$/g, '') }); };
   add('assistant', lines.slice(0, marks.length ? marks[0].index : undefined).join('\n'));
   marks.forEach(({ index, name }, i) => add(isPerson(name) ? 'user' : 'assistant', lines.slice(index + 1, marks[i + 1]?.index).join('\n')));
   const named = marks.map(({ name }) => name).find((name) => !isPerson(name));

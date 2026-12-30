@@ -1,6 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../public/_worker.js';
+import { classifyLink } from '../functions/_lib/import.js';
 import { docFromPostShare, docFromShare } from '../src/import/chatgpt.js';
 import { LIMITS, checkImageUrl, inspectImage } from '../src/images.js';
 
@@ -140,4 +141,36 @@ test('a link without a real title is named after its first heading', () => {
   assert.equal(titled('Check out this chat', 'Sure.\n\n# Question **10**\n\nText'), 'Question 10');
   assert.equal(titled('Check out this chat', 'No heading'), 'Check out this chat');
   assert.equal(titled('My notes', '# Other'), 'My notes');
+});
+
+test('a link works without https:// and inside a sentence, and only on its own site', () => {
+  const id = '6a55a5a4-9e00';
+  for (const [text, expected] of [
+    [`chatgpt.com/share/${id}`, { kind: 'share', id }],
+    [`Look: https://chatgpt.com/share/${id}.`, { kind: 'share', id }],
+    ['gemini.google.com/share/6ba99504ab08', { kind: 'gemini', id: '6ba99504ab08' }],
+    ['share.gemini.google/AbCdEf123', { kind: 'gemini-short', id: 'AbCdEf123' }],
+    [`claude.ai/share/${id}`, { kind: 'garbage' }],
+    [`evil.example/chatgpt.com/share/${id}`, { kind: 'garbage' }],
+    [`https://chatgpt.com/g/g-p-abc-name/c/${id}`, { kind: 'private' }],
+    ['gemini.google.com/u/1/app/0123456789abcdef', { kind: 'gemini-private' }]
+  ]) assert.deepEqual(classifyLink(text), expected, text);
+});
+
+test('one address cannot send requests without end', async () => {
+  globalThis.fetch = async () => new Response('', { status: 404 });
+  const ask = async (ip) => (await post('/api/import', { url: 'https://chatgpt.com/share/6a55a5a4-9e00' }, { 'cf-connecting-ip': ip })).status;
+  const seen = await Promise.all(Array.from({ length: 21 }, () => ask('192.0.2.1')));
+  assert.deepEqual([seen[19], seen[20]], [404, 429]);
+  assert.equal(await ask('192.0.2.2'), 404, 'others are not affected');
+});
+
+test('pages keep their status and say who may frame them', async () => {
+  const env = { ASSETS: { fetch: async (request) => new Response('x', { status: request.url.endsWith('/nope') ? 404 : 200, headers: { 'content-type': 'text/html' } }) } };
+  for (const [path, status] of [['/', 200], ['/nope', 404]]) {
+    const response = await worker.fetch(new Request('https://x' + path), env);
+    assert.equal(response.status, status);
+    assert.match(response.headers.get('content-security-policy'), /frame-ancestors 'self'/);
+    assert.equal(response.headers.get('content-type'), 'text/html');
+  }
 });

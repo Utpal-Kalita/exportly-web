@@ -3,6 +3,7 @@
  * if OpenAI or Google changes them, update this file and the reader it uses. */
 import { docFromPostShare, docFromShare } from '../../src/import/chatgpt.js';
 import { NOT_FOUND, docFromGemini, readReply } from '../../src/import/gemini.js';
+import { addressIn } from '../../src/import/link.js';
 import { HttpError } from './http.js';
 
 const ALLOWED_HOSTS = new Set(['chatgpt.com', 'www.chatgpt.com', 'chat.openai.com']);
@@ -14,19 +15,8 @@ const ALLOWED_HOSTS = new Set(['chatgpt.com', 'www.chatgpt.com', 'chat.openai.co
 /* What kind of link is this? A share id, a private /c/ link, the newer /s/t_ form,
    or something that is not a ChatGPT link at all. The page shows one sentence per case. */
 export function classifyLink(raw) {
-  const text = String(raw || '').trim();
-  if (!text) return { kind: 'garbage' };
   let url;
-  try {
-    url = new URL(text);
-  } catch (err) {
-    const share = text.match(/share\/([A-Za-z0-9-]{8,})/);
-    if (share) return { kind: 'share', id: share[1] };
-    if (/\/c\/[A-Za-z0-9-]{8,}/.test(text)) return { kind: 'private' };
-    const post = text.match(/\/s\/(t_[A-Za-z0-9]+)/);
-    if (post) return { kind: 'postshare', id: post[1] };
-    return { kind: 'garbage' };
-  }
+  try { url = new URL(addressIn(raw)); } catch (err) { return { kind: 'garbage' }; }
   if (url.hostname === 'share.gemini.google') {
     const short = url.pathname.match(/^\/([A-Za-z0-9_-]{6,40})\/?$/);
     return short ? { kind: 'gemini-short', id: short[1] } : { kind: 'garbage' };
@@ -34,12 +24,12 @@ export function classifyLink(raw) {
   if (url.hostname === 'gemini.google.com' || url.hostname === 'g.co') {
     const share = url.pathname.match(/\/share\/([0-9a-f]{8,64})\/?$/);
     if (share) return { kind: 'gemini', id: share[1] };
-    return { kind: /\/app\/[0-9a-f]+/.test(url.pathname) ? 'gemini-private' : 'garbage' };
+    return { kind: /\/(?:app|gem\/[^/]+)\/[0-9a-f]+/.test(url.pathname) ? 'gemini-private' : 'garbage' };
   }
   if (!ALLOWED_HOSTS.has(url.hostname)) return { kind: 'garbage' };
   const share = url.pathname.match(/\/share\/([A-Za-z0-9-]{8,})/);
   if (share) return { kind: 'share', id: share[1] };
-  if (/^\/c\/[A-Za-z0-9-]{8,}/.test(url.pathname)) return { kind: 'private' };
+  if (/^(?:\/g\/[^/]+)?\/c\/[A-Za-z0-9-]{8,}/.test(url.pathname)) return { kind: 'private' };
   const post = url.pathname.match(/^\/s\/(t_[A-Za-z0-9]+)/);
   if (post) return { kind: 'postshare', id: post[1] };
   return { kind: 'garbage' };

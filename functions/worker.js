@@ -1,13 +1,13 @@
 /* The server side of Exportly: what a browser cannot do because other sites do not allow it.
  * It reads a share link, and fetches a picture whose host refuses direct access.
  * Documents are made in the browser. Bundled into public/_worker.js. */
-import { HttpError, json, post } from './_lib/http.js';
+import { HttpError, json, limited, post } from './_lib/http.js';
 import { importLink } from './_lib/import.js';
 import { checkImageUrl, inspectImage, readLimited } from '../src/images.js';
 
 const ROUTES = {
-  '/api/import': post(async ({ url }) => json(await importLink(url))),
-  '/api/image': post(async ({ url }) => fetchImage(url))
+  '/api/import': limited(20, post(async ({ url }) => json(await importLink(url)))),
+  '/api/image': limited(300, post(async ({ url }) => fetchImage(url)))
 };
 
 async function fetchImage(raw) {
@@ -35,14 +35,24 @@ async function fetchImage(raw) {
   throw new HttpError(502, 'Its website redirected too often.');
 }
 
+/* For every page and file. The page's own policy is in its <meta>; only a header can say who may frame it. */
+const HEADERS = {
+  'content-security-policy': "frame-ancestors 'self'",
+  'x-frame-options': 'SAMEORIGIN',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'strict-origin-when-cross-origin',
+  'permissions-policy': 'camera=(), microphone=(), geolocation=()',
+  'strict-transport-security': 'max-age=31536000'
+};
+
 export default {
   async fetch(request, env) {
     const { pathname } = new URL(request.url);
     if (ROUTES[pathname]) return ROUTES[pathname](request);
     const response = await env.ASSETS.fetch(request);
-    if (!response.ok || !pathname.startsWith('/assets/doc/')) return response;
-    const kept = new Response(response.body, response); // document fonts, needed again when the connection is gone
-    kept.headers.set('cache-control', 'public, max-age=604800');
-    return kept;
+    const sent = new Response(response.body, response);
+    for (const [name, value] of Object.entries(HEADERS)) sent.headers.set(name, value);
+    if (response.ok && pathname.startsWith('/assets/doc/')) sent.headers.set('cache-control', 'public, max-age=604800'); // document fonts, needed again when the connection is gone
+    return sent;
   }
 };

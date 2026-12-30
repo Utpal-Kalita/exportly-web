@@ -6,7 +6,8 @@
  *   export     a reader for one conversation of its data export, if its format is known */
 import { chatgptExport } from './chatgpt.js';
 import { claudeExport } from './claude.js';
-import { parsePasted } from './pasted.js';
+import { addressIn } from './link.js';
+import { isBlank, parsePasted } from './pasted.js';
 import { readZip } from './zip.js';
 
 export const ASSISTANTS = [
@@ -15,7 +16,7 @@ export const ASSISTANTS = [
   { name: 'Gemini', link: /^https?:\/\/(?:gemini\.google\.com|share\.gemini\.google|g\.co\/gemini)\/\S+/i, readable: true }
 ];
 
-export const assistantOf = (url) => ASSISTANTS.find(({ link }) => link.test(url.trim()));
+export const assistantOf = (url) => ASSISTANTS.find(({ link }) => link.test(addressIn(url)));
 
 /* Why a link cannot be read, or null. */
 export function linkProblem(url) {
@@ -69,4 +70,4 @@ export async function readFile(file) {
   return found;
 }
 
-export { parsePasted };
+export { addressIn, isBlank, parsePasted };

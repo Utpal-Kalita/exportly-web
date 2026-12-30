@@ -9,7 +9,7 @@ import { FORMATS } from './formats/index.js';
 import { layOut, paintPage } from './formats/pages.js';
 import { loadImages } from './load-images.js';
 import { isPro } from './plan.js';
-import { assistantOf, linkProblem, parsePasted, readFile } from './import/index.js';
+import { addressIn, assistantOf, isBlank, linkProblem, parsePasted, readFile } from './import/index.js';
 import { combine, findSame } from './merge.js';
 import { SAMPLE } from './sample.js';
 import { TEMPLATES, templateDraft } from './templates.js';
@@ -24,7 +24,7 @@ const make = (tag, properties = {}, ...children) => {
 };
 
 const state = {
-  theme: THEMES.professional,
+  theme: THEMES.aesthetic,
   format: FORMATS[0],
   attribution: true, // only Pro can turn it off
   purpose: null, // a document type; null keeps the conversation as it was
@@ -134,14 +134,14 @@ function setTheme(theme) {
   $('style-use').textContent = theme.use;
   if (!changed) return;
   outdated();
-  if (sampleSeen) sample.refresh();
+  if (sampleSeen && !$('about').hidden) sample.refresh();
   if (state.conversation) { work.refresh(); prepare(); }
 }
 
 /* ---- document type ---- */
 
 const ORIGINAL = { id: 'original', name: 'Original conversation', use: 'Everything as it was, question by question' };
-const pictureOf = (id) => (id === 'original' ? '/assets/site/styles/professional.webp' : `/assets/site/templates/${TEMPLATES.find((template) => template.purpose === id).id}.webp`);
+const pictureOf = (id) => (id === 'original' ? '/assets/site/styles/aesthetic.webp' : `/assets/site/templates/${TEMPLATES.find((template) => template.purpose === id).id}.webp`);
 $('types').append(...[ORIGINAL, ...Object.values(PURPOSES)].map(({ id, name, use }) => make('label', { className: 'type' },
   make('input', { type: 'radio', name: 'type', value: id, onchange: () => setPurpose(PURPOSES[id] || null) }),
   make('span', { className: 'page' }, make('img', { src: pictureOf(id), alt: '', loading: 'lazy', width: 720, height: 1018 })),
@@ -172,17 +172,22 @@ function changeDocument() {
 
 /* What the page says about the document: its title, size, and what the document type did. */
 function describe(model, laid) {
-  const { draft, first, past } = current();
+  const { draft } = current();
   for (const id of ['title', 'edit-title']) if (document.activeElement !== $(id)) $(id).value = title();
   $('work-title').textContent = title();
   if (model) {
     const words = model.messages.reduce((sum, message) => sum + message.text.split(/\s+/).filter(Boolean).length, 0);
-    $('work-meta').textContent = `${count(state.conversation.messages.length, 'message')}, ${words.toLocaleString('en')} words, ${count(laid.pages.length, 'page')}`;
+    $('work-meta').textContent = `${count(state.conversation.messages.length, 'message')}, ${words.toLocaleString('en')} ${words === 1 ? 'word' : 'words'}, ${count(laid.pages.length, 'page')}`;
   }
   const notices = [...(model ? model.notices : state.conversation.notices), ...draft.notices];
   if (draft.missing.length) notices.push(`Not found in the conversation, so not in the document: ${draft.missing.map((name) => name.toLowerCase()).join(', ')}.`);
   $('notices').replaceChildren(...notices.map((notice) => make('li', { textContent: notice })));
   $('notices').hidden = !notices.length;
+  showHistory();
+}
+
+function showHistory() {
+  const { draft, first, past } = current();
   $('undo').disabled = !past.length;
   $('revert').disabled = draft === first;
 }
@@ -246,7 +251,7 @@ const editor = new Editor($('editor'), (sections, key) => {
   if (!key || key !== entry.key || now - entry.at > 2000) entry.past = [...entry.past.slice(-99), entry.draft];
   Object.assign(entry, { key, at: now, draft: { ...entry.draft, sections } });
   outdated();
-  $('undo').disabled = false;
+  showHistory();
   clearTimeout(typing);
   typing = setTimeout(() => { typing = null; work.refresh(); }, 350);
 });
@@ -262,6 +267,7 @@ function setEditing(on) {
 $('edit').onclick = () => setEditing(!editing());
 const restore = (draft, past) => {
   Object.assign(current(), { draft, past, key: null });
+  showHistory();
   changeDocument();
 };
 $('undo').onclick = () => { const { past } = current(); restore(past[past.length - 1], past.slice(0, -1)); };
@@ -301,6 +307,17 @@ function outdated() {
   showOutput('export');
 }
 
+/* ---- menu, on phones ---- */
+
+const openMenu = (on) => $('menu').setAttribute('aria-expanded', String(on));
+$('menu').onclick = () => openMenu($('menu').getAttribute('aria-expanded') !== 'true');
+document.addEventListener('click', (event) => { if (!event.target.closest('#menu')) openMenu(false); });
+document.addEventListener('keydown', (event) => {
+  if (event.key !== 'Escape' || $('menu').getAttribute('aria-expanded') !== 'true') return;
+  openMenu(false);
+  $('menu').focus();
+});
+
 /* ---- import ---- */
 
 const MODES = ['link', 'text', 'file'];
@@ -335,9 +352,9 @@ function setStatus(text, kind = '') {
 /* A link goes in the field; anything longer is the conversation itself. */
 function receive(text) {
   const clean = text.trim();
-  if (!clean) { setStatus('The clipboard is empty.', 'error'); return; }
-  const link = (clean.match(/https?:\/\/\S+/g) || []).filter(assistantOf);
-  if (link.length && clean.length < link[0].length + 120) { setMode('link'); $('url').value = link[0]; $('url').focus(); }
+  if (isBlank(text)) { setStatus('The clipboard is empty.', 'error'); return; }
+  const link = assistantOf(clean) ? addressIn(clean) : '';
+  if (link && clean.length < link.length + 120) { setMode('link'); $('url').value = link; $('url').focus(); }
   else if (/\s/.test(clean) && clean.length > 60) { setMode('text', true); $('text').value = text; setStatus('That looks like a conversation, so it goes in as text.'); }
   else { setMode('link'); $('url').value = clean; $('url').focus(); }
 }
@@ -472,13 +489,11 @@ function pick(found) {
 /* ---- templates ---- */
 
 $('templates').append(...TEMPLATES.map((template) => make('article', {},
-  make('img', { src: `/assets/site/templates/${template.id}.webp`, alt: `First page of the template “${template.name}”`, loading: 'lazy', width: 720, height: 1018 }),
+  make('img', { src: `/assets/site/templates/${template.id}.webp`, alt: `A page of the template “${template.name}”`, loading: 'lazy', width: 720, height: 1018 }),
   make('div', {}, make('h3', { textContent: template.name }), make('p', { className: 'category', textContent: PURPOSES[template.purpose].name }), make('p', { textContent: template.use }),
     make('button', { type: 'button', className: 'quiet', textContent: 'Use template', onclick: () => useTemplate(template) })))));
 
 function useTemplate(template) {
-  if (state.conversation && !mayRebuild()) return;
-  setEditing(false);
   const conversation = { title: template.title, source: '', assistant: '', messages: [{ role: 'assistant', text: template.text }], notices: [] };
   importFrom(async () => conversation, { purpose: PURPOSES[template.purpose], theme: THEMES[template.theme], draft: templateDraft(template), edit: true });
 }
@@ -547,8 +562,11 @@ async function goTo(step) {
   const change = () => {
     $('tool').dataset.step = step;
     document.querySelector('.workspace').hidden = step !== 'configure';
-    for (const button of document.querySelectorAll('[data-needs-import]')) button.hidden = !state.conversation;
-    $('to-tool').hidden = Boolean(state.conversation);
+    document.body.dataset.step = step;
+    $('about').hidden = step === 'configure';
+    document.querySelector('.private').href = step === 'configure' ? '/privacy' : '#privacy';
+    for (const link of document.querySelectorAll('.private, footer [aria-label=About] a')) link.target = step === 'configure' ? '_blank' : ''; // leaving would lose the document
+    if (step === 'import' && sampleSeen) sample.refresh(); // the style may have changed meanwhile
     scrollTo({ top: 0, behavior: 'instant' });
   };
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) await document.startViewTransition(change).updateCallbackDone;
@@ -565,7 +583,7 @@ $('link-form').onsubmit = (event) => {
     importFrom(() => readLink(url));
   } else {
     const text = $('text').value;
-    if (!text.trim()) { setStatus('Paste some text first.', 'error'); $('text').focus(); return; }
+    if (isBlank(text)) { setStatus('Paste some text first.', 'error'); $('text').focus(); return; }
     importFrom(async () => parsePasted(text));
   }
 };
@@ -676,4 +694,3 @@ $('export').onclick = async () => {
 setTheme(state.theme);
 setPurpose(null);
 setFormat(state.format);
-for (const button of document.querySelectorAll('[data-needs-import]')) button.hidden = true;

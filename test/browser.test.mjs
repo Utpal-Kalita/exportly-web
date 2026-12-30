@@ -378,6 +378,42 @@ test('browser', options, async (t) => {
       assert.equal(await page.inputValue('#title'), 'Third quarter review');
       await page.waitForSelector('#editor:visible');
       await context.close();
+    }),
+    t.test('the page answers odd input, hides itself behind a document, and has a menu on phones', async () => {
+      const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
+      const page = await newPage(context);
+      let asked = 0;
+      page.on('request', (request) => { if (request.url().includes('/api/')) asked++; });
+      const gone = await page.goto('http://127.0.0.1:8795/nope');
+      assert.equal(gone.status(), 404);
+      assert.match(await page.textContent('h1'), /not found/);
+      await page.goto('http://127.0.0.1:8795/');
+      await page.fill('#url', 'claude.ai/share/8ec65eb7-1276');
+      await page.click('#import');
+      await page.waitForSelector('#status[data-kind=error]');
+      assert.match(await page.textContent('#status'), /Claude does not let/);
+      assert.equal(asked, 0);
+      await page.click('#tab-text');
+      await page.fill('#text', '\u200b \n\u2060');
+      await page.click('#import');
+      assert.match(await page.textContent('#status'), /Paste some text/);
+      await page.click('#menu');
+      assert.ok(await page.isVisible('#site-nav'));
+      await page.keyboard.press('Escape');
+      assert.ok(!await page.isVisible('#site-nav'));
+      await page.click('#menu');
+      await page.click('#site-nav >> text=Templates');
+      assert.ok(!await page.isVisible('#site-nav'));
+      await page.fill('#text', 'hello');
+      await page.click('#import');
+      await page.waitForSelector('.workspace:not([hidden])');
+      assert.equal(await page.textContent('#work-meta'), '1 message, 1 word, 1 page');
+      assert.equal(await page.locator('h1:visible').count(), 1);
+      for (const gone of ['#about', '#menu', 'footer [aria-label=Product]']) assert.ok(!await page.isVisible(gone), gone);
+      await page.click('#restart');
+      await page.waitForSelector('#about:visible');
+      assert.equal(await page.inputValue('[name=style-gallery]:checked'), 'aesthetic');
+      await context.close();
     })
   ]);
 });
