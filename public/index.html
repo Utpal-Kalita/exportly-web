@@ -29,13 +29,14 @@
 <main id="tool" class="hero wrap" data-step="import">
   <div class="intro">
     <h1>Your ChatGPT conversations, beautifully documented.</h1>
-    <p class="lede">Turn any ChatGPT conversation into beautifully formatted PDFs, Word documents and more. Just paste a link and export.</p>
+    <p class="lede">Turn any ChatGPT conversation into beautifully formatted PDFs, Word documents and more. Just paste a link and export. Claude and Gemini work with pasted text.</p>
   </div>
 
   <section class="import" aria-label="Import a conversation">
     <div class="tabs" role="tablist" aria-label="What to import">
       <button type="button" role="tab" id="tab-link" aria-controls="panel-link" aria-selected="true">Share link</button>
       <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1">Pasted text</button>
+      <button type="button" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false" tabindex="-1">File</button>
     </div>
     <form id="link-form" novalidate>
       <div id="panel-link" role="tabpanel" aria-labelledby="tab-link">
@@ -47,7 +48,17 @@
       </div>
       <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
         <label class="hidden" for="text">Conversation or answer</label>
-        <textarea id="text" spellcheck="false" placeholder="Paste an answer or a whole conversation. The copy button under a ChatGPT answer keeps its formatting." aria-describedby="status"></textarea>
+        <textarea id="text" spellcheck="false" placeholder="Paste an answer or a whole conversation from ChatGPT, Claude or Gemini. The copy button under an answer keeps its formatting." aria-describedby="status"></textarea>
+      </div>
+      <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+        <label class="drop"><input type="file" id="file" accept=".zip,.json,.md,.markdown,.txt" aria-describedby="status"><strong>Choose a file, or drop it here</strong><span>The data export from ChatGPT or Claude (.zip or .json), or any .md or .txt file. It is read on your device.</span></label>
+        <div id="picker" hidden>
+          <p id="picker-count"></p>
+          <input id="picker-search" type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
+          <div id="picker-list" role="group" aria-label="Conversations"></div>
+          <p id="picker-more"></p>
+          <button type="button" class="primary" id="picker-import" disabled>Import</button>
+        </div>
       </div>
       <div class="actions">
         <button class="primary" id="import">Import conversation</button>
@@ -72,7 +83,7 @@
       </div>
       <div class="work-actions">
         <button type="button" class="quiet" id="edit">Edit document</button>
-        <button type="button" class="quiet" id="restart">Import another</button>
+        <button type="button" class="quiet" id="restart">Start over</button>
       </div>
     </div>
     <div class="editing">
@@ -89,6 +100,8 @@
       <div>
         <label class="label" for="title">Document title</label>
         <input id="title" type="text" maxlength="300" autocomplete="off">
+        <ol id="sources" aria-label="Conversations in this document" hidden></ol>
+        <button type="button" class="plain" id="add" aria-haspopup="dialog">Add another conversation</button>
       </div>
       <div>
         <p class="label" id="type-label">Document type</p>
@@ -153,6 +166,14 @@
   </div>
 </section>
 
+<section class="templates wrap" id="template-gallery">
+  <div class="head">
+    <h2>Or start from a template</h2>
+    <p>Example documents we wrote. Open one, replace the text and export it.</p>
+  </div>
+  <div id="templates"></div>
+</section>
+
 <section class="how wrap" id="how">
   <h2>How it works</h2>
   <ol>
@@ -189,7 +210,7 @@
   <div class="wrap">
     <h2>Your documents are made on your device, not on ours</h2>
     <dl>
-      <div><dt>Text you paste</dt><dd>Stays in your browser. It is never sent to us.</dd></div>
+      <div><dt>Text you paste and files you choose</dt><dd>Stay in your browser. They are never sent to us.</dd></div>
       <div><dt>A share link</dt><dd>Our server fetches the public page from ChatGPT, because ChatGPT does not let other sites read it directly. The conversation passes through to your browser and is not stored.</dd></div>
       <div><dt>Pictures in a conversation</dt><dd>Your browser loads them from where they are hosted. If that site refuses, our server fetches the picture and passes it on, also without storing it.</dd></div>
       <div><dt>The finished PDF, Word or Markdown file</dt><dd>Built in your browser and saved straight to your device. We never receive it.</dd></div>
@@ -200,6 +221,8 @@
 <section class="faq wrap" id="faq">
   <h2>Questions</h2>
   <div>
+    <details><summary>Does it work with Claude and Gemini?</summary><p>Yes, with pasted text. For Claude you can also choose the file from its data export. Their share links do not work here, because Claude and Gemini do not let other sites read them. ChatGPT works with links, text and its data export.</p></details>
+    <details><summary>Can I put several conversations in one document?</summary><p>Yes. After importing one, choose Add another conversation. You can change the order and remove them again. An answer that is in two of them appears once, and Exportly tells you. A data export lets you choose several at once.</p></details>
     <details><summary>Which links can I use?</summary><p>Public ChatGPT links that start with chatgpt.com/share/ or chatgpt.com/s/. The address of a conversation in your own account (chatgpt.com/c/) is private, and Exportly cannot open it. Choose Share in ChatGPT to get a public link, or paste the text.</p></details>
     <details><summary>What can I export to?</summary><p>PDF, Word (.docx) and Markdown. All six styles work for PDF and Word. Markdown is plain text, so it has no style.</p></details>
     <details><summary>What do the document types do?</summary><p>They put your conversation in the order a study note, report or guide usually has, and leave out the chat labels. This follows fixed rules in your browser; no AI rewrites your text. If your conversation has no conclusion or references, the document has none either, and Exportly tells you.</p></details>
@@ -215,9 +238,9 @@
 <footer class="dark">
   <div class="wrap">
     <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
-    <nav aria-label="Product"><a href="#tool">Export a conversation</a><a href="#styles">Styles</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
+    <nav aria-label="Product"><a href="#tool">Export a conversation</a><a href="#styles">Styles</a><a href="#template-gallery">Templates</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
     <nav aria-label="About"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="https://github.com/utpal-kalita/exportly-web/issues">Contact</a></nav>
-    <p>Exportly is independent and not affiliated with OpenAI. ChatGPT is a trademark of OpenAI.</p>
+    <p>Exportly is independent and not affiliated with OpenAI, Anthropic or Google. ChatGPT is a trademark of OpenAI, Claude of Anthropic and Gemini of Google.</p>
   </div>
 </footer>
 
@@ -228,6 +251,13 @@
   </div>
   <div class="viewer" id="dialog-viewer" tabindex="0" role="region" aria-label="Your document, page by page"></div>
   <fieldset class="strip"><legend class="hidden">Document style</legend><div data-styles="dialog"></div></fieldset>
+</dialog>
+
+<dialog id="add-dialog" aria-labelledby="add-heading">
+  <div class="dialog-head">
+    <h2 id="add-heading">Add another conversation</h2>
+    <button type="button" class="quiet" id="add-close">Cancel</button>
+  </div>
 </dialog>
 
 <dialog id="type-dialog" aria-labelledby="type-heading">

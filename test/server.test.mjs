@@ -1,7 +1,7 @@
 import test, { afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../public/_worker.js';
-import { docFromPostShare, docFromShare } from '../functions/_lib/import.js';
+import { docFromPostShare, docFromShare } from '../src/import/chatgpt.js';
 import { LIMITS, checkImageUrl, inspectImage } from '../src/images.js';
 
 const realFetch = globalThis.fetch;

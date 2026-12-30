@@ -1,8 +1,10 @@
 /* The document model every format renders from.
  *
- *   { title, source, exportedAt, language, rtl, theme, attribution, options, kind, assistant, messages, turns: [{ role, blocks }], images, notices }
+ *   { title, source, exportedAt, language, rtl, theme, attribution, options, kind, assistant, messages, turns: [{ role, name, blocks }], images, notices }
  *
  * `options` are from settings.js, `kind` names the document type, `assistant` who answered.
+ * A turn with the role `part` is the heading of one of several conversations; it has no speaker.
+ * `source` may be several lines, one for each conversation.
  * Blocks and inline tokens are described in markdown.js and inline.js.
  * `images` maps an image's src to { bytes, type, width, height } or { error }. */
 import { parseMarkdown, parseTyped } from './markdown.js';
@@ -12,7 +14,7 @@ import { THEMES } from './themes.js';
 const PLAIN = { cover: false, contents: false, breaks: false, header: true, pageNumbers: true, source: true };
 
 export function buildModel({ title, source, messages, exportedAt = new Date(), images = new Map(), notices = [], theme = THEMES.minimal, attribution = true, options = PLAIN, kind = null, assistant = 'ChatGPT' }) {
-  const turns = messages.map(({ role, text }) => ({ role, blocks: role === 'user' ? parseTyped(text) : parseMarkdown(text) }))
+  const turns = messages.map((message) => ({ role: message.role, name: message.role === 'user' ? 'You' : message.assistant || assistant, blocks: message.role === 'user' ? parseTyped(message.text) : parseMarkdown(message.text) }))
     .filter((turn) => turn.blocks.length);
   const model = { title, source, exportedAt, messages, turns, images, theme, attribution, options: { ...options, source: options.source && Boolean(source) }, kind, assistant, notices: [...notices] };
   const text = title + messages.map((message) => message.text).join('\n');

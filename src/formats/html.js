@@ -99,10 +99,14 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
 
   const turns = model.turns.map((turn) => {
     if (!conversation) return blocks(turn.blocks);
+    if (turn.role === 'part') return `<section class="part">${blocks(turn.blocks)}</section>`;
     const user = turn.role === 'user';
-    return `<section class="${user ? 'question' : 'answer'}"><p class="speaker">${user ? 'You' : esc(model.assistant)}</p>\n${blocks(turn.blocks)}</section>`;
+    return `<section class="${user ? 'question' : 'answer'}"><p class="speaker">${esc(turn.name)}</p>\n${blocks(turn.blocks)}</section>`;
   }).join('\n');
-  const link = safeHref(model.source);
+  const sources = model.source.split('\n').map((source) => {
+    const link = safeHref(source);
+    return link ? `<a href="${esc(link)}">${esc(source)}</a>` : esc(sentence(source));
+  }).join('<br>');
   const toc = contents.length ? `<nav class="contents${options.cover ? ' new-page' : ''}"><p class="contents-title">Contents</p>${contents.map(({ block, depth }, i) =>
     `<p class="entry depth${depth}" data-goes-to="${i}"><span>${inline(block.inline.map((token) => ({ ...token, href: undefined })))}</span><span class="on-page"></span></p>`).join('')}</nav>` : '';
   const body = turns && (options.cover || (toc && options.breaks)) ? `<div class="new-page start">${turns}</div>` : turns;
@@ -124,7 +128,7 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
 <h1 dir="auto">${esc(model.title)}</h1>
 ${options.cover && model.kind ? `<p class="kind">${esc(model.kind)}</p>` : ''}
 <dl>
-${options.source ? `<div><dt>Source</dt><dd>${link ? `<a href="${esc(link)}">${esc(model.source)}</a>` : esc(sentence(model.source))}</dd></div>` : ''}
+${options.source ? `<div><dt>Source</dt><dd>${sources}</dd></div>` : ''}
 <div><dt>Exported</dt><dd>${formatDate(model.exportedAt)}</dd></div>
 </dl>
 </header>

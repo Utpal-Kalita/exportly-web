@@ -313,6 +313,53 @@ test('browser', options, async (t) => {
       assert.equal(await page.evaluate(() => window.hacked), undefined);
       assert.deepEqual(sent, []);
       await context.close();
+    }),
+    t.test('several conversations from a file become one document that can be reordered', async () => {
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
+      const page = await newPage(context);
+      const sent = [];
+      page.on('request', (request) => { if (request.method() !== 'GET') sent.push(request.url()); });
+      const chat = (name, answer) => ({ uuid: name, name, created_at: '2026-01-02T10:00:00Z', chat_messages: [{ sender: 'human', text: `Ask ${name}` }, { sender: 'assistant', content: [{ type: 'text', text: answer }] }] });
+      await page.goto('http://127.0.0.1:8795/');
+      await page.click('#tab-file');
+      await page.setInputFiles('#file', { name: 'conversations.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify([chat('Alpha', '# Apples\n\nRed.'), chat('Beta', '# Pears\n\n| A | B |\n|---|---|\n| 1 | 2 |'), chat('Unwanted', 'No.')])) });
+      await page.check('#picker-list label:has-text("Alpha") input');
+      await page.check('#picker-list label:has-text("Beta") input');
+      await page.click('#picker-import');
+      await page.waitForSelector('.workspace:not([hidden])');
+      assert.equal(await page.inputValue('#title'), 'Alpha and Beta');
+      await page.click('#add');
+      await page.click('#tab-text');
+      await page.fill('#text', 'You said:\nAsk Gamma\nGemini said:\n# Gamma\n\nPlums.');
+      await page.click('#import');
+      await page.waitForSelector('#add-dialog', { state: 'hidden' });
+      await page.click('[aria-label="Move up “Gamma”"]');
+      await page.click('[aria-label="Remove “Alpha”"]');
+      assert.deepEqual(await page.locator('#sources li > span').allTextContents(), ['Gamma', 'Beta']);
+      const save = async (format) => {
+        await page.check(`input[name=format][value=${format}]`, { force: true });
+        await page.click('#export');
+        await page.waitForSelector('#done:not([hidden])');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        return readFileSync(await download.path());
+      };
+      const text = readPdf(await save('pdf')).map((sheet) => sheet.text).join(' ');
+      assert.match(text, /Gamma.*You.*Ask Gamma.*Gemini.*Plums.*Beta.*You.*Ask Beta.*Claude.*Pears/s);
+      assert.doesNotMatch(text, /Apples|Unwanted/);
+      assert.equal((await save('docx')).subarray(0, 2).toString(), 'PK');
+      assert.deepEqual(sent, []);
+      await context.close();
+    }),
+    t.test('a template opens in the editor and exports', async () => {
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
+      const page = await newPage(context);
+      await page.goto('http://127.0.0.1:8795/');
+      assert.equal(await page.locator('#templates article').count(), 8);
+      await page.click('#templates article:has-text("Quarterly report") button');
+      await page.waitForSelector('.workspace:not([hidden])');
+      assert.equal(await page.inputValue('#title'), 'Third quarter review');
+      await page.waitForSelector('#editor:visible');
+      await context.close();
     })
   ]);
 });

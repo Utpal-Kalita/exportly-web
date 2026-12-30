@@ -1,6 +1,6 @@
 # Exportly web
 
-Turns a ChatGPT conversation into a PDF, a Word document or Markdown. The documents are made in the browser.
+Turns ChatGPT, Claude and Gemini conversations into a PDF, a Word document or Markdown. The documents are made in the browser.
 
 Live: **https://exportly.pages.dev**
 
@@ -20,7 +20,7 @@ pasted text ─────────┴─ conversation ─ document model �
 - **One model.** `src/document/` parses messages into blocks and inline tokens. Every format renders from it.
 - **One page list.** The browser lays the document out in a hidden frame that cannot run scripts. `pages.js` divides the result into pages. The PDF and the preview draw that same list, so the preview is the exported page.
 - **One set of styles.** `themes.js` holds the six styles, used by the PDF, the Word file and the previews.
-- **The server** only does what other sites do not allow a browser to do: `POST /api/import` reads a share link and `POST /api/image` fetches a picture whose host refuses direct access. It stores nothing. Pasted text is never sent.
+- **The server** only does what other sites do not allow a browser to do: `POST /api/import` reads a share link and `POST /api/image` fetches a picture whose host refuses direct access. It stores nothing. Pasted text and chosen files are never sent.
 
 ## Layout
 
@@ -38,7 +38,9 @@ src/images.js                limits and checks for pictures, shared with the wor
 src/document/                Markdown, maths, code, drafts, document types, settings, model, themes
 src/formats/index.js         the list of formats; a new one is an entry here and a renderer
 src/formats/                 html, pdf-layout, pages, pdf, docx, markdown, ttf, zip
-functions/_lib/import.js     share link -> conversation
+functions/_lib/import.js     fetches a share link
+src/import/                  one reader per assistant, pasted text, files and ZIPs -> conversation
+src/merge.js                 several conversations -> one
 tools/                       build, development server, samples, fonts, pictures
 test/fixtures/conversation.md  the test conversation (made up for testing)
 samples/                     that conversation, exported in every style
@@ -71,7 +73,15 @@ Pro users get a checkbox to remove it. There are no accounts or payments yet, so
 - `chatgpt.com/s/t_<hash>` reads `https://chatgpt.com/backend-api/share/post/<id>`: a shared post, whose `attachments[].messages[]` are the turns.
 - A private `/c/` link, a dead link, the wrong host or plain junk each get one plain sentence.
 
-Both endpoints are undocumented. If OpenAI changes them, `functions/_lib/import.js` is the only place to update.
+Both endpoints are undocumented. If OpenAI changes them, update `functions/_lib/import.js` and `src/import/chatgpt.js`.
+
+| | Share link | Pasted text | File |
+|---|---|---|---|
+| ChatGPT | yes | yes | data export (.zip, .json) |
+| Claude | no | yes | data export (.zip, .json) |
+| Gemini | no | yes | .md or .txt |
+
+The readers for the data exports follow published descriptions of the formats. They have not been tried on a real export yet.
 
 ## Limits
 

@@ -4,6 +4,9 @@
  *   section  { id, level, heading, role, included, blocks }   level 0 has no heading
  *   block    { id, type, source }                             source is Markdown
  *
+ * A section with the role `part` is the heading of one of several conversations, and what follows
+ * up to the next one belongs to it.
+ *
  * Every edit works on Markdown sources, so what is not touched stays exactly as imported. */
 import { parseTyped, splitMarkdown } from './markdown.js';
 import { splitRow } from './inline.js';
@@ -29,8 +32,12 @@ export function readSections(text, role = 'assistant') {
 export function originalDraft({ title, messages }) {
   return {
     title, kind: null, structured: false, notices: [], missing: [],
-    sections: messages.flatMap(({ role, text }) => (role === 'user'
-      ? [newSection({ level: 0, role, blocks: [newBlock(text, 'typed')] })] : readSections(text, role)))
+    sections: messages.flatMap(({ role, text, assistant }) => {
+      if (role === 'part') return [newSection({ heading: text, role })];
+      if (role === 'user') return [newSection({ level: 0, role, blocks: [newBlock(text, 'typed')] })];
+      const parts = messages[0].role === 'part' ? 1 : 0; // headings go below the one of their conversation
+      return readSections(text, role).map((section) => ({ ...section, assistant, level: section.level && Math.min(6, section.level + parts) }));
+    })
   };
 }
 
@@ -51,8 +58,8 @@ export function draftMessages(draft, { images = true } = {}) {
     const text = sectionSource(images ? section : { ...section, blocks: section.blocks.map(withoutImages) });
     if (!text.trim()) continue;
     const previous = messages[messages.length - 1];
-    if (previous && previous.role === section.role && section.role !== 'user') previous.text += '\n\n' + text;
-    else messages.push({ role: section.role, text });
+    if (previous && previous.role === section.role && section.role === 'assistant' && previous.assistant === section.assistant) previous.text += '\n\n' + text;
+    else messages.push({ role: section.role, text, ...(section.assistant ? { assistant: section.assistant } : {}) });
   }
   return messages;
 }
@@ -61,8 +68,12 @@ export function draftMessages(draft, { images = true } = {}) {
 
 /* A section and the deeper ones under it move, and are removed, together. */
 export function subtree(sections, index) {
-  const { level } = sections[index];
+  const { level, role } = sections[index];
   let end = index + 1;
+  if (role === 'part') {
+    while (end < sections.length && sections[end].role !== 'part') end++;
+    return end;
+  }
   if (level) while (end < sections.length && sections[end].level > level && sections[end].role === sections[index].role) end++;
   return end;
 }
@@ -77,10 +88,11 @@ export function moveSection(sections, id, step) {
   if (step < 0) {
     if (!from) return sections;
     to = from - 1; // before the previous section of the same standing, or its parent
-    while (to > 0 && rest[to].level > moving[0].level) to--;
+    const part = moving[0].role === 'part';
+    while (to > 0 && (part ? rest[to].role !== 'part' : rest[to].level > moving[0].level && rest[to].role !== 'part')) to--;
   } else {
     if (end >= sections.length) return sections;
-    to = subtree(rest, from);
+    to = rest[from].role === 'part' && moving[0].role !== 'part' ? from + 1 : subtree(rest, from);
   }
   return [...rest.slice(0, to), ...moving, ...rest.slice(to)];
 }

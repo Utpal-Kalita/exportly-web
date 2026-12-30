@@ -55,6 +55,8 @@ h2,h3,h4,h5,h6{line-height:${leading.heading};text-wrap:balance}
 .h1+*,.h2+*{margin-top:8pt}.h3+*,.h4+*{margin-top:5pt}
 
 main>section+section,.start>section+section{margin-top:20pt}
+main>section+.part,.start>section+.part{margin-top:34pt}
+main>.part+section,.start>.part+section{margin-top:12pt}
 .answer+.question{margin-top:34pt}
 .speaker{font-size:${size.small}pt;font-weight:600;color:#${soft};margin-bottom:-4pt}
 .question p:not(.speaker,.language){white-space:pre-wrap}

@@ -9,7 +9,8 @@ import { FORMATS } from './formats/index.js';
 import { layOut, paintPage } from './formats/pages.js';
 import { loadImages } from './load-images.js';
 import { isPro } from './plan.js';
-import { parsePasted } from './pasted.js';
+import { assistantOf, linkProblem, parsePasted, readFile } from './import/index.js';
+import { combine, findSame } from './merge.js';
 import { SAMPLE } from './sample.js';
 import { TEMPLATES, templateDraft } from './templates.js';
 import { Viewer } from './viewer.js';
@@ -30,7 +31,8 @@ const state = {
   settings: { ...DEFAULTS },
   title: null, // the visitor's own title, if they changed it
   drafts: new Map(), // document type -> { draft, first, past }, so that switching types keeps edits
-  conversation: null, // { title, source, messages, notices, images, exportedAt }
+  sources: [], // the imported conversations, in order
+  conversation: null, // all of them as one: { title, source, messages, notices, images, exportedAt }
   importing: 0, // only the latest import may show its result
   file: null
 };
@@ -83,7 +85,7 @@ async function workDocument({ theme = state.theme, cut = Infinity } = {}) {
   const { conversation, settings, purpose } = state;
   if (!conversation) throw new Error('There is no conversation.');
   const { draft, first } = current();
-  const untouched = !purpose && draft === first && settings.images; // then the messages are used as they came
+  const untouched = !purpose && draft === first && settings.images && state.sources.length < 2; // then the messages are used as they came
   let messages = untouched ? conversation.messages : draftMessages(draft, settings);
   if (messages.reduce((sum, message) => sum + message.text.length, 0) > cut) {
     let left = cut;
@@ -264,7 +266,7 @@ const restore = (draft, past) => {
 };
 $('undo').onclick = () => { const { past } = current(); restore(past[past.length - 1], past.slice(0, -1)); };
 $('revert').onclick = () => { const { draft, first, past } = current(); restore(first, [...past, draft]); };
-addEventListener('beforeunload', (event) => { if ([...state.drafts.values()].some(({ draft, first }) => draft !== first)) event.preventDefault(); });
+addEventListener('beforeunload', (event) => { if (edited()) event.preventDefault(); });
 
 
 /* Scrolls a sideways row, not the page, to the selected style. */
@@ -301,23 +303,26 @@ function outdated() {
 
 /* ---- import ---- */
 
+const MODES = ['link', 'text', 'file'];
 let mode = 'link';
 function setMode(which, focus) {
   mode = which;
-  for (const name of ['link', 'text']) {
+  $('picker').hidden = true;
+  for (const name of MODES) {
     $('tab-' + name).setAttribute('aria-selected', String(name === which));
     $('tab-' + name).tabIndex = name === which ? 0 : -1;
     $('panel-' + name).hidden = name !== which;
   }
   setStatus('');
   $('paste-instead').hidden = true;
-  if (focus) $(which === 'link' ? 'url' : 'text').focus();
+  $('import').hidden = which === 'file';
+  if (focus) $({ link: 'url', text: 'text', file: 'file' }[which]).focus();
 }
-for (const name of ['link', 'text']) {
+for (const name of MODES) {
   $('tab-' + name).onclick = () => setMode(name);
   $('tab-' + name).onkeydown = (event) => {
     if (!['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
-    setMode(name === 'link' ? 'text' : 'link');
+    setMode(MODES[(MODES.indexOf(name) + (event.key === 'ArrowRight' ? 1 : 2)) % 3]);
     $('tab-' + mode).focus();
   };
 }
@@ -331,8 +336,8 @@ function setStatus(text, kind = '') {
 function receive(text) {
   const clean = text.trim();
   if (!clean) { setStatus('The clipboard is empty.', 'error'); return; }
-  const link = /https?:\/\/(?:www\.)?(?:chatgpt\.com|chat\.openai\.com)\/\S+/.exec(clean);
-  if (link && clean.length < link[0].length + 120) { setMode('link'); $('url').value = link[0]; $('url').focus(); }
+  const link = (clean.match(/https?:\/\/\S+/g) || []).filter(assistantOf);
+  if (link.length && clean.length < link[0].length + 120) { setMode('link'); $('url').value = link[0]; $('url').focus(); }
   else if (/\s/.test(clean) && clean.length > 60) { setMode('text', true); $('text').value = text; setStatus('That looks like a conversation, so it goes in as text.'); }
   else { setMode('link'); $('url').value = clean; $('url').focus(); }
 }
@@ -363,9 +368,125 @@ async function readLink(url) {
   return data;
 }
 
+/* ---- several conversations ---- */
+
+const edited = () => [...state.drafts.values()].some(({ draft, first }) => draft !== first);
+const mayRebuild = () => !edited() || confirm('This puts the document together again, and the changes you made in the editor will be lost. Continue?');
+
+$('add').onclick = () => {
+  if (!mayRebuild()) return;
+  $('add-dialog').append(document.querySelector('.import')); // the same form, in another place
+  setMode('link');
+  $('sample').hidden = true;
+  $('add-dialog').showModal();
+};
+$('add-close').onclick = () => $('add-dialog').close();
+$('add-dialog').onclose = () => {
+  document.querySelector('.intro').after(document.querySelector('.import'));
+  $('sample').hidden = false;
+  for (const id of ['url', 'text', 'file']) $(id).value = '';
+  setStatus('');
+  $('picker').hidden = true;
+};
+
+function changeSources(sources) {
+  if (!mayRebuild()) return;
+  const { images, exportedAt } = state.conversation;
+  Object.assign(state, { sources, conversation: { ...combine(sources), images, exportedAt }, drafts: new Map() });
+  showSources();
+  changeDocument();
+}
+
+function showSources() {
+  const { sources } = state;
+  $('sources').hidden = sources.length < 2;
+  $('sources').replaceChildren(...sources.map((source, i) => {
+    const button = (label, text, disabled, change) => {
+      const out = make('button', { type: 'button', className: 'plain', textContent: text, disabled, onclick: () => {
+        const list = [...sources];
+        change(list);
+        changeSources(list);
+        const next = $('sources').children[Math.min(list.indexOf(source) < 0 ? i : list.indexOf(source), list.length - 1)];
+        (next && !$('sources').hidden ? [...next.querySelectorAll('button')].find((other) => !other.disabled) : $('add')).focus();
+      } });
+      out.setAttribute('aria-label', `${label} “${source.title}”`);
+      return out;
+    };
+    return make('li', {}, make('span', { textContent: source.title, title: source.title }),
+      button('Move up', 'Up', i === 0, (list) => list.splice(i - 1, 2, list[i], list[i - 1])),
+      button('Move down', 'Down', i === sources.length - 1, (list) => list.splice(i, 2, list[i + 1], list[i])),
+      button('Remove', 'Remove', false, (list) => list.splice(i, 1)));
+  }));
+}
+
+/* ---- files ---- */
+
+async function openFile(file) {
+  if (!file) return;
+  setMode('file');
+  setStatus('Reading the file…');
+  try {
+    const found = await readFile(file);
+    setStatus('');
+    if (found.length === 1) importFrom(async () => found[0].read());
+    else pick(found);
+  } catch (err) {
+    console.warn(err);
+    setStatus(err instanceof TypeError ? 'That file could not be read.' : err.message, 'error');
+  } finally { $('file').value = ''; }
+}
+$('file').onchange = () => openFile($('file').files[0]);
+addEventListener('dragover', (event) => { if (event.dataTransfer.types.includes('Files')) event.preventDefault(); });
+addEventListener('drop', (event) => {
+  if (!event.dataTransfer.files.length) return;
+  event.preventDefault(); // or the browser would leave the page to show the file
+  if (document.querySelector('.import').checkVisibility()) openFile(event.dataTransfer.files[0]);
+});
+
+/* An export holds every conversation: choose one or several. */
+function pick(found) {
+  const chosen = new Set();
+  const list = $('picker-list');
+  const show = () => {
+    const words = $('picker-search').value.toLowerCase().split(/\s+/).filter(Boolean);
+    const matches = found.filter(({ title }) => words.every((word) => title.toLowerCase().includes(word)));
+    list.replaceChildren(...matches.slice(0, 100).map((entry) => make('label', { className: 'option' },
+      make('input', { type: 'checkbox', checked: chosen.has(entry), onchange: (event) => { if (event.target.checked) chosen.add(entry); else chosen.delete(entry); update(); } }),
+      make('span', { textContent: entry.title }), make('span', { className: 'date', textContent: entry.date ? entry.date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '' }))));
+    $('picker-more').textContent = matches.length > 100 ? `${(matches.length - 100).toLocaleString('en')} more. Search to find them.` : matches.length ? '' : 'No conversation has these words in its title.';
+  };
+  const update = () => {
+    $('picker-import').disabled = !chosen.size;
+    $('picker-import').textContent = chosen.size > 1 ? `Import ${chosen.size} as one document` : 'Import';
+  };
+  $('picker-count').textContent = `${found.length.toLocaleString('en')} conversations. Choose one, or several for one document.`;
+  $('picker-search').value = '';
+  $('picker-search').oninput = show;
+  $('picker-import').onclick = () => importFrom(async () => found.filter((entry) => chosen.has(entry)).map((entry) => entry.read()).filter(({ messages }) => messages.length));
+  show();
+  update();
+  $('picker').hidden = false;
+  $('picker-search').focus();
+}
+
+/* ---- templates ---- */
+
+$('templates').append(...TEMPLATES.map((template) => make('article', {},
+  make('img', { src: `/assets/site/templates/${template.id}.webp`, alt: `First page of the template “${template.name}”`, loading: 'lazy', width: 720, height: 1018 }),
+  make('div', {}, make('h3', { textContent: template.name }), make('p', { className: 'category', textContent: PURPOSES[template.purpose].name }), make('p', { textContent: template.use }),
+    make('button', { type: 'button', className: 'quiet', textContent: 'Use template', onclick: () => useTemplate(template) })))));
+
+function useTemplate(template) {
+  if (state.conversation && !mayRebuild()) return;
+  setEditing(false);
+  const conversation = { title: template.title, source: '', assistant: '', messages: [{ role: 'assistant', text: template.text }], notices: [] };
+  importFrom(async () => conversation, { purpose: PURPOSES[template.purpose], theme: THEMES[template.theme], draft: templateDraft(template), edit: true });
+}
+
 /* `start` opens a document type and style along with the conversation, as templates do. */
 async function importFrom(read, start = {}) {
   const id = ++state.importing;
+  const adding = $('add-dialog').open;
   const busy = (on) => {
     document.body.setAttribute('aria-busy', String(on));
     $('import').disabled = on;
@@ -375,27 +496,37 @@ async function importFrom(read, start = {}) {
   $('paste-instead').hidden = true;
   setStatus('Reading the conversation…');
   try {
-    const conversation = await read();
+    const added = [await read()].flat();
+    const sources = adding ? [...state.sources] : [];
+    for (const entry of added) {
+      if (!findSame(sources, entry)) sources.push(entry);
+      else if (added.length === 1) throw new Error('That conversation is already in the document.');
+    }
+    const conversation = combine(sources);
     if (conversation.messages.reduce((sum, message) => sum + message.text.length, 0) > MAX_TEXT) {
-      throw new Error('That conversation has more than 3 million characters. Paste it in parts instead.');
+      throw new Error('That conversation has more than 3 million characters. Import it in parts instead.');
     }
     const details = { ...conversation, exportedAt: new Date() };
-    const sources = imageSources(buildModel(details));
-    if (sources.length) setStatus(`Loading ${count(sources.length, 'picture')}…`);
-    const images = await loadImages(sources);
+    const pictures = imageSources(buildModel(details)).filter((src) => !adding || !state.conversation.images.has(src));
+    if (pictures.length) setStatus(`Loading ${count(pictures.length, 'picture')}…`);
+    const images = await loadImages(pictures);
     if (id !== state.importing) return;
-    releaseImages();
-    Object.assign(state, { conversation: { ...details, images }, title: null, drafts: new Map() });
+    if (adding) for (const [src, image] of state.conversation.images) images.set(src, image);
+    else releaseImages();
+    Object.assign(state, { sources, conversation: { ...details, images }, title: adding ? state.title : null, drafts: new Map() });
     if (start.draft) state.drafts.set(start.purpose.id, { draft: start.draft, first: start.draft, past: [] });
     if (start.theme) setTheme(start.theme);
     if ('purpose' in start) setPurpose(start.purpose);
+    showSources();
     setStatus('Setting the pages…');
     await work.refresh();
     if (id !== state.importing) return;
     outdated();
     setStatus('');
-    await goTo('configure');
-    $('work-title').focus({ preventScroll: true });
+    if (adding) $('add-dialog').close();
+    else await goTo('configure');
+    if (start.edit) setEditing(true);
+    else $('work-title').focus({ preventScroll: true });
     prepare();
     drawThumbnails();
   } catch (err) {
@@ -429,6 +560,8 @@ $('link-form').onsubmit = (event) => {
   if (mode === 'link') {
     const url = $('url').value.trim();
     if (!url) { setStatus('Paste a share link first.', 'error'); $('url').focus(); return; }
+    const problem = linkProblem(url);
+    if (problem) { setStatus(problem, 'error'); $('paste-instead').hidden = false; return; }
     importFrom(() => readLink(url));
   } else {
     const text = $('text').value;
@@ -446,7 +579,7 @@ $('restart').onclick = async () => {
   clearTimeout(typing);
   typing = null;
   setEditing(false);
-  Object.assign(state, { conversation: null, title: null, drafts: new Map() });
+  Object.assign(state, { sources: [], conversation: null, title: null, drafts: new Map() });
   outdated();
   await goTo('import');
   setMode('link', true);

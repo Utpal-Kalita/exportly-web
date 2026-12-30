@@ -33,51 +33,7 @@ function post(handler) {
   };
 }
 
-// functions/_lib/import.js
-var ALLOWED_HOSTS = /* @__PURE__ */ new Set(["chatgpt.com", "www.chatgpt.com", "chat.openai.com"]);
-function classifyLink(raw) {
-  const text = String(raw || "").trim();
-  if (!text) return { kind: "garbage" };
-  let url;
-  try {
-    url = new URL(text);
-  } catch (err) {
-    const share2 = text.match(/share\/([A-Za-z0-9-]{8,})/);
-    if (share2) return { kind: "share", id: share2[1] };
-    if (/\/c\/[A-Za-z0-9-]{8,}/.test(text)) return { kind: "private" };
-    const post3 = text.match(/\/s\/(t_[A-Za-z0-9]+)/);
-    if (post3) return { kind: "postshare", id: post3[1] };
-    return { kind: "garbage" };
-  }
-  if (!ALLOWED_HOSTS.has(url.hostname)) return { kind: "garbage" };
-  const share = url.pathname.match(/\/share\/([A-Za-z0-9-]{8,})/);
-  if (share) return { kind: "share", id: share[1] };
-  if (/^\/c\/[A-Za-z0-9-]{8,}/.test(url.pathname)) return { kind: "private" };
-  const post2 = url.pathname.match(/^\/s\/(t_[A-Za-z0-9]+)/);
-  if (post2) return { kind: "postshare", id: post2[1] };
-  return { kind: "garbage" };
-}
-async function fetchJson(path) {
-  let response;
-  try {
-    response = await fetch("https://chatgpt.com/backend-api/share/" + path, {
-      headers: {
-        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        accept: "application/json"
-      },
-      signal: AbortSignal.timeout(2e4)
-    });
-  } catch (err) {
-    throw new HttpError(502, "ChatGPT did not answer. Try again, or paste the text instead.");
-  }
-  if (response.status === 404) throw new HttpError(404, "This share link no longer works. It may have been deleted. Create a new link in ChatGPT, or paste the text instead.");
-  if (!response.ok) throw new HttpError(502, `ChatGPT refused that link (${response.status}). Try again later, or paste the text instead.`);
-  try {
-    return await response.json();
-  } catch (err) {
-    throw new HttpError(502, "ChatGPT sent something unreadable for that link. Paste the text instead.");
-  }
-}
+// src/import/chatgpt.js
 function stripMarkers(text) {
   return text.replace(/ ?\ue200([^\ue200\ue201]*)\ue201/g, (whole, body) => {
     const [kind, first = ""] = body.split("");
@@ -95,7 +51,7 @@ function stripMarkers(text) {
 function cleanText(text) {
   return stripMarkers(String(text || "")).replace(/\r\n/g, "\n");
 }
-var NO_IMAGE = "[Image not included: the shared link does not give access to it.]";
+var NO_IMAGE = "[Image not included: ChatGPT does not hand it over with the conversation.]";
 function messageText(message) {
   const content = message && message.content || {};
   if (Array.isArray(content.parts)) {
@@ -228,6 +184,52 @@ function docFromShare(json2, sourceUrl) {
   const { turns, notices } = collect(order.map((node) => node.message));
   const title = cleanText(json2.title || "ChatGPT conversation").trim() || "ChatGPT conversation";
   return { title: betterTitle(title, turns), source: sourceUrl, messages: turns, notices };
+}
+
+// functions/_lib/import.js
+var ALLOWED_HOSTS = /* @__PURE__ */ new Set(["chatgpt.com", "www.chatgpt.com", "chat.openai.com"]);
+function classifyLink(raw) {
+  const text = String(raw || "").trim();
+  if (!text) return { kind: "garbage" };
+  let url;
+  try {
+    url = new URL(text);
+  } catch (err) {
+    const share2 = text.match(/share\/([A-Za-z0-9-]{8,})/);
+    if (share2) return { kind: "share", id: share2[1] };
+    if (/\/c\/[A-Za-z0-9-]{8,}/.test(text)) return { kind: "private" };
+    const post3 = text.match(/\/s\/(t_[A-Za-z0-9]+)/);
+    if (post3) return { kind: "postshare", id: post3[1] };
+    return { kind: "garbage" };
+  }
+  if (!ALLOWED_HOSTS.has(url.hostname)) return { kind: "garbage" };
+  const share = url.pathname.match(/\/share\/([A-Za-z0-9-]{8,})/);
+  if (share) return { kind: "share", id: share[1] };
+  if (/^\/c\/[A-Za-z0-9-]{8,}/.test(url.pathname)) return { kind: "private" };
+  const post2 = url.pathname.match(/^\/s\/(t_[A-Za-z0-9]+)/);
+  if (post2) return { kind: "postshare", id: post2[1] };
+  return { kind: "garbage" };
+}
+async function fetchJson(path) {
+  let response;
+  try {
+    response = await fetch("https://chatgpt.com/backend-api/share/" + path, {
+      headers: {
+        "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        accept: "application/json"
+      },
+      signal: AbortSignal.timeout(2e4)
+    });
+  } catch (err) {
+    throw new HttpError(502, "ChatGPT did not answer. Try again, or paste the text instead.");
+  }
+  if (response.status === 404) throw new HttpError(404, "This share link no longer works. It may have been deleted. Create a new link in ChatGPT, or paste the text instead.");
+  if (!response.ok) throw new HttpError(502, `ChatGPT refused that link (${response.status}). Try again later, or paste the text instead.`);
+  try {
+    return await response.json();
+  } catch (err) {
+    throw new HttpError(502, "ChatGPT sent something unreadable for that link. Paste the text instead.");
+  }
 }
 async function importLink(raw) {
   const found = classifyLink(raw);

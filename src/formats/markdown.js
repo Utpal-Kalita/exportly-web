@@ -19,15 +19,17 @@ function quoteUser(text) {
 }
 
 export function renderMarkdown(model) {
-  const { title, source, messages, exportedAt, options, kind, assistant } = model;
+  const { title, source, messages, exportedAt, options, kind } = model;
+  const names = [...new Set(model.turns.filter(({ role }) => role === 'assistant').map(({ name }) => name))].filter((name) => /^(?:ChatGPT|Claude|Gemini)$/.test(name));
   const stamp = exportedAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-  const out = [`# ${title}`, '', `_Exported ${kind ? '' : `from ${assistant} `}on ${stamp}${options.source ? ` · ${source}` : ''}_`, ''];
+  const out = [`# ${title}`, '', `_Exported ${kind || !names.length ? '' : `from ${names.join(', ')} `}on ${stamp}${options.source ? ` · ${source.replace(/\n/g, ', ')}` : ''}_`, ''];
   if (options.contents) {
     const entries = contentsOf(model);
     if (entries.length) out.push('**Contents**', '', ...entries.map(({ block, depth }) => `${'  '.repeat(depth)}- ${inlineText(block.inline)}`), '');
   }
   if (kind) return [...out, messages.map((message) => message.text.trim()).join('\n\n')].join('\n').trim() + '\n';
   messages.forEach((turn) => {
+    if (turn.role === 'part') { out.push(turn.text.trim(), ''); return; }
     if (turn.role === 'user') {
       out.push(quoteUser(turn.text));
     } else {

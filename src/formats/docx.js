@@ -92,6 +92,7 @@ export async function renderDocx(model, loadAsset, headings = []) {
   const chapter = options.breaks ? Math.min(...[...topLevel].filter((block) => block.type === 'heading').map((block) => block.level)) : null;
   const startsPage = options.cover || (contents.length > 0 && options.breaks); // the text begins on a page of its own
   const firstBlock = model.turns[0] && model.turns[0].blocks[0];
+  const named = model.turns.some((turn) => turn.role === 'user') && model.turns[0].role !== 'part'; // then the page starts with who speaks
   /* context: { left, quote, question, list } describes where a block sits */
   const paragraph = (content, context, { style, newPage, number, rtl, keepNext, border = '', shade, right = context.question ? context.question.right : 0, centre, tight, first, close } = {}) => {
     const left = context.left || 0;
@@ -113,7 +114,7 @@ export async function renderDocx(model, loadAsset, headings = []) {
     const entry = listed.get(block);
     const text = inline(block.inline, base);
     const marked = entry === undefined ? text : `<w:bookmarkStart w:id="${entry}" w:name="_Toc${1000 + entry}"/>${text}<w:bookmarkEnd w:id="${entry}"/>`;
-    const newPage = block === firstBlock ? startsPage : block.type === 'heading' && block.level === chapter && topLevel.has(block);
+    const newPage = block === firstBlock ? startsPage && !named : block.type === 'heading' && block.level === chapter && topLevel.has(block);
     return paragraph(marked, context, { style: style || context.style, newPage, rtl, number: context.number, tight: context.tight, first: context.first, close: context.close });
   };
 
@@ -195,8 +196,10 @@ export async function renderDocx(model, loadAsset, headings = []) {
     edge: { left: 14, right: 0, border: `<w:pBdr>${rule('left', theme.link, 24, 10)}</w:pBdr>` }
   };
   const conversation = model.turns.some((turn) => turn.role === 'user');
-  const sourceLink = safeHref(model.source);
-  const source = sourceLink ? inline([{ text: model.source, href: sourceLink }]) : run(model.source.charAt(0).toUpperCase() + model.source.slice(1));
+  const source = model.source.split('\n').map((line) => {
+    const link = safeHref(line);
+    return link ? inline([{ text: line, href: link }]) : run(line.charAt(0).toUpperCase() + line.slice(1));
+  }).join('<w:r><w:br/></w:r>'); // the hanging indent lines them up
   const field = (name, shown = '1') => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${name} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>${shown}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
   let body = paragraph(run(model.title), {}, { style: options.cover ? 'CoverTitle' : 'Title', rtl: model.rtl }) +
     (options.cover && model.kind ? paragraph(run(model.kind), {}, { style: 'CoverKind' }) : '') +
@@ -213,11 +216,13 @@ export async function renderDocx(model, loadAsset, headings = []) {
       body += paragraph(`${open}<w:hyperlink w:anchor="_Toc${1000 + i}" w:history="1">${text}<w:r><w:tab/></w:r>${field(`PAGEREF _Toc${1000 + i} \\h`, page ? page.page + 1 : '')}</w:hyperlink>${close}`, {}, { style: `TOC${depth + 1}` });
     });
   }
+  if (startsPage && firstBlock && !named && !firstBlock.inline) body += '<w:p><w:pPr><w:pStyle w:val="AfterTable"/><w:pageBreakBefore/></w:pPr></w:p>'; // a table or code cannot ask for a new page
   for (const turn of model.turns) {
     const question = turn.role === 'user' && QUESTION[theme.question];
     const context = question ? { question, left: question.left, style: 'Question' } : {};
-    if (conversation) body += paragraph(run(question ? 'You' : model.assistant), context, { style: 'Speaker', newPage: startsPage && turn === model.turns[0], keepNext: true, right: question ? question.right : 0 });
-    body += blocks(turn.blocks, { ...context, first: conversation });
+    const speaker = conversation && turn.role !== 'part';
+    if (speaker) body += paragraph(run(turn.name), context, { style: 'Speaker', newPage: startsPage && turn === model.turns[0], keepNext: true, right: question ? question.right : 0 });
+    body += blocks(turn.blocks, { ...context, first: speaker });
     if (question) body += '<w:p><w:pPr><w:pStyle w:val="AfterTable"/></w:pPr></w:p>';
   }
 

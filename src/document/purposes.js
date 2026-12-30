@@ -106,10 +106,19 @@ function outline(sections) {
 function readChapters(messages) {
   const chapters = [];
   let question = null;
+  let part = null;
+  const unanswered = () => {
+    if (!question) return;
+    if (part) part.chapters++;
+    chapters.push({ part, question, title: null, lead: [newBlock(quote(question), 'quote')], nodes: [], unanswered: true });
+    question = null;
+  };
   for (const { role, text } of messages) {
+    if (role === 'part') { unanswered(); part = { title: text, chapters: 0 }; continue; }
     if (role === 'user') { question = question ? `${question}\n\n${text}` : text; continue; }
     const tree = outline(readSections(text));
-    const chapter = { question, title: null, lead: tree.blocks, nodes: tree.children };
+    const chapter = { question, title: null, lead: tree.blocks, nodes: tree.children, part };
+    if (part) part.chapters++;
     if (!chapter.lead.length && tree.children.length === 1 && tree.children[0].children.length) { // one heading over everything is a title
       const [only] = tree.children;
       Object.assign(chapter, { title: only.heading, lead: only.blocks, nodes: only.children });
@@ -117,7 +126,7 @@ function readChapters(messages) {
     chapters.push(chapter);
     question = null;
   }
-  if (question) chapters.push({ question, title: null, lead: [newBlock(quote(question), 'quote')], nodes: [], unanswered: true });
+  unanswered();
   return chapters;
 }
 
@@ -194,6 +203,11 @@ export function arrange(conversation, purpose) {
   const notices = [];
   const chapters = readChapters(conversation.messages);
   const several = chapters.length > 1;
+  // a conversation with one answer is a chapter; one with more has its chapters below its title
+  for (const chapter of chapters) {
+    if (!chapter.part) continue;
+    if (chapter.part.chapters === 1) { chapter.title = chapter.part.title; chapter.part = null; }
+  }
   let { title } = conversation;
   if (!several && chapters[0] && chapters[0].title) title = plain(chapters[0].title);
 
@@ -208,7 +222,7 @@ export function arrange(conversation, purpose) {
     const short = !question.trim().includes('\n') && question.trim().length <= 110;
     const opening = question.trim().split(/\n|(?<=[.!?:])\s/)[0].replace(/[\s:,;.]+$/, '');
     const heading = short ? question.trim() : opening.length > 8 && opening.length <= 150 && !/^[`>|$\\#]/.test(opening) ? opening : `Question ${numbered}`;
-    if (chapter.unanswered) { chapter.title = heading; if (short) chapter.lead = []; continue; }
+    if (chapter.unanswered) { chapter.title ||= heading; if (chapter.title === question.trim()) chapter.lead = []; continue; }
     if (several && !chapter.title) { chapter.title = heading; if (short) { headed++; continue; } }
     if (short) dropped++;
     else { chapter.lead = [newBlock(quote(question), 'quote'), ...chapter.lead]; quoted++; }
@@ -253,11 +267,13 @@ export function arrange(conversation, purpose) {
 
   for (const entry of parts) {
     if (entry.rest) {
+      let part = null;
       const introduced = parts.some(({ title: name, found }) => name === purpose.lead && found.length);
       for (const chapter of chapters) {
         if (!chapter.lead.length && !chapter.nodes.length && !chapter.unanswered) continue;
         if (several) {
-          add(1, chapter.title, chapter.lead);
+          if (chapter.part && chapter.part !== part) { part = chapter.part; add(1, part.title, []); }
+          add(chapter.part ? 2 : 1, chapter.title, chapter.lead);
           if (chapter.title && !chapter.nodes.length) topics.push({ heading: chapter.title, node: { blocks: chapter.lead, children: chapter.nodes } });
         } else if (chapter.lead.length) {
           const lead = purpose.lead && !introduced && chapter.nodes.length ? purpose.lead : null;
@@ -265,7 +281,7 @@ export function arrange(conversation, purpose) {
           if (lead) sections.push(section); else sections.unshift(section); // text without a heading would belong to the part before it
         }
         for (const node of chapter.nodes) {
-          emit(node, several ? 2 : 1);
+          emit(node, chapter.part ? 3 : several ? 2 : 1);
           topics.push({ heading: node.heading, node });
         }
       }

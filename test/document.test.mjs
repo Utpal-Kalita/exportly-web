@@ -12,7 +12,7 @@ import { renderDocx } from '../src/formats/docx.js';
 import { renderHtml } from '../src/formats/html.js';
 import { renderMarkdown } from '../src/formats/markdown.js';
 import { pathOps } from '../src/formats/pdf.js';
-import { parsePasted } from '../src/pasted.js';
+import { parsePasted } from '../src/import/pasted.js';
 import { loadFixture } from './fixtures/load.mjs';
 
 const answer = (text) => ({ title: 'Test', source: 'test', messages: [{ role: 'assistant', text }] });
