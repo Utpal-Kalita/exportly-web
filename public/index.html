@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Exportly — ChatGPT conversations as Markdown, PDF or Word</title>
+<meta name="description" content="Paste a ChatGPT share link and download the whole conversation as clean Markdown, PDF or Word. Tables, code and LaTeX kept intact.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='24' fill='%2310a37f'/><path d='M50 22v34m0 0-13-13m13 13 13-13M28 66h44' stroke='white' stroke-width='8' fill='none' stroke-linecap='round'/></svg>">
+<style>
+:root{--ink:#0d0d0d;--muted:#6b7280;--line:#e3e6ea;--bg:#fbfbfc;--accent:#10a37f;--card:#fff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+.wrap{max-width:760px;margin:0 auto;padding:48px 22px 72px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:28px}
+.logo{width:40px;height:40px;border-radius:11px;background:var(--accent);display:grid;place-items:center;color:#fff;font-weight:700}
+h1{font-size:30px;letter-spacing:-.02em;margin:0 0 6px}
+.lede{color:var(--muted);margin:0 0 26px;font-size:16.5px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+label{display:block;font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);font-weight:700;margin-bottom:7px}
+input[type=url],textarea{width:100%;padding:12px 13px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:inherit}
+textarea{min-height:130px;resize:vertical;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 16px;border-radius:10px;font:inherit;cursor:pointer}
+button:hover{background:#f5f6f7}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+button.primary:hover{background:#0e8f70}
+button:disabled{opacity:.5;cursor:default}
+.tabs{display:flex;gap:6px;margin:26px 0 0}
+.tab{padding:8px 13px;border-radius:9px;border:1px solid transparent;cursor:pointer;color:var(--muted);font-size:14px}
+.tab[aria-selected=true]{background:#fff;border-color:var(--line);color:var(--ink)}
+.status{margin-top:16px;font-size:14px;color:var(--muted);min-height:22px}
+.status[data-kind=error]{color:#b42318}
+.status[data-kind=ok]{color:#0a7a5f}
+.preview{margin-top:18px;border:1px solid var(--line);border-radius:12px;background:#fff;max-height:420px;overflow:auto}
+.preview pre{margin:0;padding:16px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;white-space:pre-wrap}
+.meta{margin-top:14px;font-size:13.5px;color:var(--muted)}
+footer{margin-top:40px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+a{color:var(--accent)}
+.hide{display:none}
+.steps{margin:14px 0 0;padding-left:20px;color:var(--muted);font-size:14.5px}
+.steps li{margin:4px 0}
+.steps strong{color:var(--ink)}
+.store-note{margin:10px 0 14px;font-size:13.5px;color:var(--muted)}
+.formats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.fmt{display:flex;flex-direction:column;gap:2px;align-items:flex-start;text-align:left;padding:11px 13px}
+.fmt strong{font-weight:600;font-size:15px}
+.fmt span{font-size:12.5px;color:var(--muted)}
+.fmt[aria-checked=true]{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset;background:#f4fbf8}
+button.dl{width:100%;padding:13px 16px;font-size:16px}
+</style></head>
+<body><div class="wrap">
+<header><div class="logo">E</div><div><strong style="font-size:17px">Exportly</strong><div style="font-size:12.5px;color:var(--muted)">ChatGPT conversations, as files you can use</div></div></header>
+<h1>Paste a ChatGPT link. Get a clean document.</h1>
+<p class="lede">Markdown, PDF or Word. Headings, tables, code blocks and LaTeX come through intact. Nothing is stored after the download.</p>
+
+<div class="tabs" role="tablist">
+  <div class="tab" role="tab" id="tab-link" aria-selected="true" tabindex="0">Share link</div>
+  <div class="tab" role="tab" id="tab-text" aria-selected="false" tabindex="0">No link? Paste the chat text</div>
+</div>
+
+<div class="card" style="margin-top:12px">
+  <div id="panel-link">
+    <label for="url">ChatGPT share link</label>
+    <input id="url" type="url" placeholder="https://chatgpt.com/share/…" autocomplete="off" spellcheck="false">
+    <ol class="steps">
+      <li>In ChatGPT, tap <strong>Share</strong> under the answer.</li>
+      <li>Tap <strong>Copy link</strong>.</li>
+      <li>Paste the link in the box above.</li>
+    </ol>
+    <div class="row">
+      <button class="primary" id="go">Convert link</button>
+      <button id="sample">Try a sample</button>
+    </div>
+  </div>
+  <div id="panel-text" class="hide">
+    <label for="text">Paste the conversation</label>
+    <textarea id="text" placeholder="Paste the answer text here. Markdown formatting is kept as-is."></textarea>
+    <div class="row">
+      <button class="primary" id="go-text">Use this text</button>
+    </div>
+  </div>
+</div>
+
+<div class="status" id="status" role="status"></div>
+
+<div id="result" class="hide">
+  <div class="meta" id="result-meta"></div>
+  <p class="store-note">Nothing is stored after the download.</p>
+  <div class="formats" role="radiogroup" aria-label="Format">
+    <button type="button" class="fmt" data-fmt="md" role="radio" aria-checked="true"><strong>Markdown</strong><span>for notes and code</span></button>
+    <button type="button" class="fmt" data-fmt="pdf" role="radio" aria-checked="false"><strong>PDF</strong><span>to share or print</span></button>
+    <button type="button" class="fmt" data-fmt="docx" role="radio" aria-checked="false"><strong>Word</strong><span>to edit</span></button>
+  </div>
+  <button class="primary dl" id="download" type="button">Download</button>
+  <p id="fallback" class="hide"><a id="fallback-link" target="_blank" rel="noopener"></a></p>
+  <div class="preview"><pre id="preview"></pre></div>
+</div>
+
+<footer>
+  Exportly reads only the conversation you paste. Links must still be shared publicly; private or revoked ones can be pasted as text instead. Nothing is logged or kept. Not affiliated with OpenAI.
+</footer>
+</div>
+<script>
+const state={mode:'link',doc:null};
+const $=id=>document.getElementById(id);
+const statusEl=$('status');
+function setStatus(text,kind){statusEl.textContent=text;if(kind)statusEl.dataset.kind=kind;else statusEl.removeAttribute('data-kind');}
+function selectTab(which){
+  state.mode=which;
+  $('tab-link').setAttribute('aria-selected',String(which==='link'));
+  $('tab-text').setAttribute('aria-selected',String(which==='text'));
+  $('panel-link').classList.toggle('hide',which!=='link');
+  $('panel-text').classList.toggle('hide',which!=='text');
+}
+$('tab-link').onclick=()=>selectTab('link');
+$('tab-text').onclick=()=>selectTab('text');
+
+const PLAIN_ERROR='The site could not read that. Try again, or use Paste text.';
+async function readJson(response){
+  try{
+    const text=await response.text();
+    if(!text) return null;
+    return JSON.parse(text);
+  }catch(err){ return null; }
+}
+function localLinkCheck(raw){
+  const text=String(raw||'').trim();
+  if(!text) return 'Paste a share link first.';
+  if(/\/c\/[A-Za-z0-9-]{8,}/.test(text)) return "That's a private conversation link, in ChatGPT tap Share, copy the share link, and paste that here.";
+  if(!/chatgpt\.com\/(share\/[A-Za-z0-9-]{8,}|s\/t_[A-Za-z0-9]+)/.test(text)) return "That doesn't look like a ChatGPT share link, paste a link starting with chatgpt.com/share/.";
+  return null;
+}
+async function convert(payload){
+  if(payload && payload.url){
+    const local=localLinkCheck(payload.url);
+    if(local){ setStatus(local,'error'); return; }
+  }
+  setStatus('Reading the conversation…');
+  $('result').classList.add('hide');
+  try{
+    const response=await fetch('/api/preview',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
+    const data=await readJson(response);
+    if(!data){ setStatus(PLAIN_ERROR,'error'); return; }
+    if(!response.ok){ setStatus(typeof data.error==='string' && data.error ? data.error : PLAIN_ERROR,'error'); return; }
+    state.doc=data;
+    statusEl.textContent='';
+    statusEl.removeAttribute('data-kind');
+    $('result').classList.remove('hide');
+    $('result-meta').textContent=data.title+' · '+data.turns+' messages · '+data.words.toLocaleString()+' words';
+    $('preview').textContent=String(data.markdown||'').slice(0,4000);
+    setStatus('Ready. Pick a format.','ok');
+  }catch(err){ setStatus(PLAIN_ERROR,'error'); }
+}
+
+$('go').onclick=()=>{
+  const url=$('url').value.trim();
+  if(!url){setStatus('Paste a share link first.','error');return;}
+  convert({url});
+};
+$('go-text').onclick=()=>{
+  const text=$('text').value.trim();
+  if(!text){setStatus('Paste some text first.','error');return;}
+  convert({text,title:'Pasted answer'});
+};
+
+const fallbackEl=$('fallback'), fallbackLink=$('fallback-link');
+function inAppBrowser(){
+  const ua=navigator.userAgent||'';
+  if(/FBAN|FBAV|Instagram|Line\/|WhatsApp|Snapchat|MicroMessenger|GSA\/|; wv\)/i.test(ua)) return true;
+  if(/iPhone|iPod|iPad/.test(ua) && !/Safari\//.test(ua)) return true;
+  return false;
+}
+function offerFile(name,url,label){
+  fallbackLink.href=url; fallbackLink.setAttribute('download',name); fallbackLink.textContent=label;
+  fallbackEl.classList.remove('hide');
+}
+let lastObjectUrl=null;
+
+async function download(format){
+  if(!state.doc){return;}
+  const tag=format.toUpperCase();
+  setStatus('Building the '+tag+'…');
+  try{
+    const response=await fetch('/api/export',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({title:state.doc.title,source:state.doc.source,messages:state.doc.messages,format:format})});
+    if(!response.ok){
+      const data=await readJson(response);
+      setStatus(data && typeof data.error==='string' && data.error ? data.error : PLAIN_ERROR,'error');
+      return;
+    }
+    const blob=await response.blob();
+    if(!blob || !blob.size){ setStatus(PLAIN_ERROR,'error'); return; }
+    const name=(response.headers.get('x-filename')||('exportly.'+format));
+    if(lastObjectUrl){URL.revokeObjectURL(lastObjectUrl);}
+    const url=URL.createObjectURL(blob);
+    lastObjectUrl=url;
+    fallbackEl.classList.add('hide');
+    if(inAppBrowser()){
+      const opened=window.open(url,'_blank');
+      offerFile(name,url,'Open the file');
+      setStatus((opened?'Opened the file in a new tab. ':'This browser cannot save files. ')+'Open exportly.pages.dev in Chrome or Safari, then download again. If a tab opened, save the file from there.','error');
+      return;
+    }
+    const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
+    setStatus('Saved '+name,'ok');
+    offerFile(name,url,'Nothing downloaded? Open the file in a new tab');
+  }catch(err){ setStatus(err.message,'error'); }
+}
+let chosen='md';
+document.querySelectorAll('.fmt').forEach(btn=>{
+  btn.onclick=()=>{
+    chosen=btn.getAttribute('data-fmt');
+    document.querySelectorAll('.fmt').forEach(b=>b.setAttribute('aria-checked',String(b===btn)));
+  };
+});
+$('download').onclick=()=>download(chosen);
+$('sample').onclick=()=>{
+  $('url').value='https://chatgpt.com/share/6a55a5a4-9e00-83e8-97db-f5c281a02067';
+  convert({url:$('url').value});
+};
+</script>
+</body></html>
