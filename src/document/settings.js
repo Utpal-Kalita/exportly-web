@@ -2,7 +2,7 @@
 import { FAMILIES } from './themes.js';
 
 export const PAPER = { a4: ['A4', 595.28, 841.89], letter: ['Letter', 612, 792], legal: ['Legal', 612, 1008] };
-export const FONTS = Object.entries(FAMILIES).filter(([, font]) => font.family !== 'modern').map(([id, font]) => ({ id, name: font.name }));
+export const FONTS = Object.entries(FAMILIES).filter(([, font]) => font.family !== 'modern' && !font.headings).map(([id, font]) => ({ id, name: font.name }));
 
 /* paper and font: 'style' keeps what the style has. cover and contents: null follows the document type. */
 export const DEFAULTS = {

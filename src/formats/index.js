@@ -21,7 +21,7 @@ export const FORMATS = [
     id: 'docx', name: 'Word', use: 'Keep editing', extension: 'docx',
     prepare: async ({ model }, loadAsset) => Promise.all((await docx()).fontFiles(model.theme).map(loadAsset)),
     async render(model, { loadAsset, laid }) {
-      return { blob: await (await docx()).renderDocx(model, loadAsset, laid ? laid.headings : []) };
+      return { blob: await (await docx()).renderDocx(model, loadAsset, laid || {}) };
     }
   },
   {

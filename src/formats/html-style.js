@@ -10,8 +10,11 @@ function stack(first, language) {
     .map((id) => `'Doc ${id}'`).join(',');
 }
 
+/* Room between the details below the title and the end of the colour behind them. */
+export const bandSpace = (theme) => (theme.dense ? 14 : 28);
+
 export function documentCss({ theme, language }) {
-  const { page, font, size, leading, ink, soft, line, tint, accent, link, syntax, track, radius } = theme;
+  const { page, font, size, leading, ink, soft, line, tint, panel, note, band, accent, link, syntax, track, radius } = theme;
   const text = `${stack(font.text, language)},sans-serif`;
   const display = font.display ? `${stack(font.display, language)},sans-serif` : text;
   const mono = `${stack(font.mono, language)},monospace`;
@@ -27,6 +30,7 @@ main>*+*,.start>*+*,section>*+*,blockquote>*+*,li>*+*{margin-top:8.5pt}
 
 header{padding-top:${theme.titleSpace}pt;margin-bottom:${theme.titleGap}pt}
 ${theme.headRule ? `header{padding-bottom:14pt;border-bottom:1.5pt solid #${accent}}` : ''}
+${band ? `header{padding-bottom:${bandSpace(theme)}pt}.h3{color:#${ink}}.question .speaker,.contents .depth0{color:#${accent}}.marker:not(.box){color:#${accent}}` : ''}
 ${theme.centred ? 'header{text-align:center}header dl div{justify-content:center;gap:6pt}header dt{flex:none}' : ''}
 h1,h2,h3,h4,h5,h6{color:#${accent};font-family:${display}}
 h1{font-size:${size.title}pt;line-height:${leading.title};font-weight:700;letter-spacing:${track}em;text-wrap:balance}
@@ -61,7 +65,7 @@ main>.part+section,.start>.part+section{margin-top:12pt}
 .speaker{font-size:${size.small}pt;font-weight:600;color:#${soft};margin-bottom:-4pt}
 .question p:not(.speaker,.language){white-space:pre-wrap}
 ${{
-    panel: `.question{background:#${tint};border-radius:${radius}pt;padding:11pt 14pt 13pt}.question .code,.question p code{background:#fff}`,
+    panel: `.question{background:#${panel};border-radius:${radius}pt;padding:11pt 14pt 13pt}.question .code,.question p code{background:#fff}`,
     plain: '',
     rules: `.question{border-top:.75pt solid #${soft};border-bottom:.75pt solid #${soft};padding:12pt 0 14pt}`,
     edge: `.question{border-left:3pt solid #${link};padding:1pt 0 2pt 13pt}`
@@ -96,12 +100,14 @@ pre code{background:none;padding:0;border-radius:0;font-size:${size.code}pt;line
 ${between}{margin-top:13pt}
 ${theme.dense ? 'main>*+*,.start>*+*{margin-top:5.5pt}*+.h1{margin-top:17pt}*+.h2{margin-top:14pt}*+.h3{margin-top:11pt}.equation{margin:7pt 0}*+.code,.code+*,*+table,table+*{margin-top:8pt}.code{padding:7pt 9pt}td,th{padding-block:3.5pt}' : ''}
 
-blockquote{border-left:2.25pt solid #${soft};padding-left:13pt;color:#${soft}}
+blockquote{${note ? `background:#${note};border-radius:${radius}pt;padding:11pt 15pt 12pt` : `border-left:2.25pt solid #${soft};padding-left:13pt;color:#${soft}`}}
+${note ? 'blockquote p code,blockquote li code{background:#fff}blockquote blockquote{padding:0 0 0 13pt}' : ''}
 
 table{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;font-size:${size.table}pt;line-height:${leading.table};font-variant-numeric:tabular-nums lining-nums}
 th,td{padding:5.5pt var(--side);text-align:left;vertical-align:top;border:0 solid #${line};border-bottom-width:.6pt}
 th{background:#${tint};font-weight:700;border-bottom:1.1pt solid #${soft};vertical-align:bottom}
 ${theme.table === 'grid' ? 'th,td{border-right-width:.6pt}th:first-child,td:first-child{border-left-width:.6pt}th{border-top-width:.6pt}'
+    : theme.table === 'soft' ? `th,td{border-width:0}th{background:none;color:#${accent}}thead tr{background:#${band}}thead tr,tbody tr{border-radius:${Math.round(radius * 0.6)}pt}tbody tr:nth-child(even){background:#${tint}}th{padding-block:7pt}td{padding-block:6.5pt}td code{background:none!important;padding:0!important}`
     : `th{border-top:1.1pt solid #${soft}}tbody tr:last-child td{border-bottom:1.1pt solid #${soft}}${theme.head === 'plain' ? 'th{background:none}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}' : ''}`}
 ${theme.head === 'fill' ? `th{background:#${accent};color:#fff;border-color:#${accent}}` : ''}
 [dir=rtl]{text-align:right}
@@ -122,6 +128,7 @@ figcaption{margin-top:6pt;font-size:${size.small}pt;line-height:1.45;color:#${so
 .missing{border:.75pt dashed #${soft};border-radius:${radius}pt;padding:7pt 10pt;font-size:${size.small}pt;color:#${soft}}
 span.missing{display:inline-block;padding:2pt 5pt}
 hr{border:0;border-top:.6pt solid #${line};margin:22pt 0}
+${band ? `hr{width:54pt;border-top:3pt solid #${band};margin-inline:auto}` : ''}
 .running{position:absolute;left:0;top:-200pt;white-space:pre;font-size:${size.small - 0.75}pt;line-height:1.3;color:#${soft};font-variant-numeric:tabular-nums}
 .running.attribution{font-size:${theme.attribution}pt}
 `;

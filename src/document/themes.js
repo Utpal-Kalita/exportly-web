@@ -4,9 +4,11 @@
  *
  *   accent    title and headings; font.display sets them in another face
  *   question  how a person's message is set apart: 'panel' | 'rules' | 'edge' | 'plain'
- *   table     'grid' (all lines) | 'rules' (horizontal only)
+ *   table     'grid' (all lines) | 'rules' (horizontal only) | 'soft' (no lines, every second row tinted)
  *   head      table header: 'tint' | 'fill' (dark, white text) | 'plain'
  *   code      'tint' | 'frame' (outlined, with a bar naming the language)
+ *   band      a colour across the page behind the title, or the whole page of a cover
+ *   panel     the colour behind a question, `note` behind a quote; without a note, quotes have a line
  *   attribution  size of the "Made with Exportly" line in the PDF footer, set in the `soft` colour
  *   prose     'spaced' | 'justified' | 'indented' (paragraphs run on, as in a book) */
 const page = (width, height, top, bottom, side) => ({ width, height, top, bottom, side, content: width - 2 * side });
@@ -19,20 +21,21 @@ const BASE = {
   font: { text: 'public-sans', mono: 'jetbrains-mono' },
   titleSpace: 0, titleGap: 34, track: -0.012, centred: false, headRule: false, radius: 3,
   question: 'panel', table: 'grid', head: 'tint', code: 'tint', prose: 'spaced',
-  attribution: 7.25
+  attribution: 7.25, band: null, note: null
 };
-const theme = (settings) => ({ ...BASE, ...settings, font: { ...BASE.font, ...settings.font } });
+const theme = (settings) => ({ ...BASE, panel: settings.tint, ...settings, font: { ...BASE.font, ...settings.font } });
 
 export const THEMES = Object.fromEntries([
   theme({
-    id: 'aesthetic', name: 'Aesthetic', use: 'Soft colour and generous type, for things you want to share',
-    page: a4(80, 84), font: { text: 'figtree' },
-    size: { title: 36, h1: 21, h2: 16, h3: 12.5, h4: 11, body: 11, small: 9, code: 8.75, table: 9.75 },
-    leading: { title: 1.08, heading: 1.22, body: 1.6, code: 1.55, table: 1.42 },
-    titleSpace: 26, titleGap: 40, track: -0.026, radius: 9, attribution: 7.5,
-    ink: '2A2430', soft: '665C6B', line: 'E4D3CD', tint: 'FBF0EB', accent: 'A63D24', link: 'A63D24',
-    syntax: { keyword: 'A63D24', string: '3B6650', number: '80500A', comment: '75696F', title: '3D4F8A' },
-    table: 'rules'
+    id: 'aesthetic', name: 'Aesthetic', use: 'Soft colours and generous type, for things you want to share',
+    page: a4(74, 76), font: { text: 'figtree', display: 'bricolage-grotesque' },
+    size: { title: 38, h1: 21, h2: 16, h3: 12.5, h4: 11, body: 11, small: 9, code: 8.75, table: 9.75 },
+    leading: { title: 1.06, heading: 1.2, body: 1.6, code: 1.55, table: 1.42 },
+    titleSpace: 22, titleGap: 34, track: -0.022, radius: 12, attribution: 7.5,
+    ink: '30222B', soft: '6B5963', line: 'F6D5DB', tint: 'F6F3F8', accent: '86204A', link: '9B2553',
+    band: 'F9DCE1', panel: 'E5EFE2', note: 'FDF2CF',
+    syntax: { keyword: '9B2553', string: '35674A', number: '85500A', comment: '75666F', title: '45508F' },
+    table: 'soft'
   }),
   theme({
     id: 'minimal', name: 'Minimal', use: 'Black, white and space',
@@ -85,10 +88,12 @@ export const THEMES = Object.fromEntries([
   })
 ].map((entry) => [entry.id, entry]));
 
-/* Family names as Word shows them, what it falls back to, and its natural line height. */
+/* Family names as Word shows them, what it falls back to, and its natural line height.
+ * `headings`: only the bold is here, so it cannot set a whole text. */
 export const FAMILIES = {
   'public-sans': { name: 'Public Sans', alt: 'Arial', family: 'swiss', line: 1.175 },
   figtree: { name: 'Figtree', alt: 'Arial', family: 'swiss', line: 1.2 },
+  'bricolage-grotesque': { name: 'Bricolage Grotesque', alt: 'Arial', family: 'swiss', line: 1.2, headings: true },
   'source-sans-3': { name: 'Source Sans 3', alt: 'Calibri', family: 'swiss', line: 1.424 },
   'ibm-plex-sans': { name: 'IBM Plex Sans', alt: 'Arial', family: 'swiss', line: 1.3 },
   'stix-two-text': { name: 'STIX Two Text', alt: 'Times New Roman', family: 'roman', line: 1.25 },

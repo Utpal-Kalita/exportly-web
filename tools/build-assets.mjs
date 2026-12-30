@@ -3,8 +3,8 @@
  * Only needed when a font or KaTeX changes:
  *
  *   mkdir /tmp/fonts && cd /tmp/fonts && npm init -y && npm i wawoff2 \
- *     @expo-google-fonts/{public-sans,figtree,source-sans-3,stix-two-text,source-serif-4,ibm-plex-sans,jetbrains-mono} \
- *     @fontsource/{public-sans,figtree,source-sans-3,stix-two-text,source-serif-4,ibm-plex-sans,jetbrains-mono,instrument-sans,noto-sans,noto-emoji} \
+ *     @expo-google-fonts/{public-sans,figtree,source-sans-3,stix-two-text,source-serif-4,ibm-plex-sans,jetbrains-mono,bricolage-grotesque} \
+ *     @fontsource/{bricolage-grotesque,public-sans,figtree,source-sans-3,stix-two-text,source-serif-4,ibm-plex-sans,jetbrains-mono,instrument-sans,noto-sans,noto-emoji} \
  *     @fontsource/noto-sans-{sc,jp,kr,arabic,hebrew,devanagari,bengali,tamil,telugu,thai,gujarati,gurmukhi,kannada,malayalam,math,symbols,symbols-2}
  *   node tools/build-assets.mjs /tmp/fonts/node_modules
  */
@@ -25,7 +25,7 @@ const TEXT = ['400.css', '600.css', '700.css', '400-italic.css', '700-italic.css
 const PLAIN = ['400.css', '700.css'];
 const SCRIPTS = ['arabic', 'hebrew', 'devanagari', 'bengali', 'tamil', 'telugu', 'thai', 'gujarati', 'gurmukhi', 'kannada', 'malayalam', 'jp', 'kr', 'sc'];
 const FAMILIES = {
-  'public-sans': TEXT, figtree: TEXT, 'source-sans-3': TEXT, 'stix-two-text': TEXT, 'source-serif-4': TEXT, 'ibm-plex-sans': TEXT, 'jetbrains-mono': [...PLAIN, '400-italic.css'], 'noto-sans': TEXT,
+  'public-sans': TEXT, figtree: TEXT, 'bricolage-grotesque': ['700.css'], 'source-sans-3': TEXT, 'stix-two-text': TEXT, 'source-serif-4': TEXT, 'ibm-plex-sans': TEXT, 'jetbrains-mono': [...PLAIN, '400-italic.css'], 'noto-sans': TEXT,
   ...Object.fromEntries(SCRIPTS.map((script) => ['noto-sans-' + script, PLAIN])),
   'noto-sans-math': ['400.css'], 'noto-sans-symbols': ['400.css'], 'noto-sans-symbols-2': ['400.css'], 'noto-emoji': ['400.css']
 };
@@ -59,7 +59,7 @@ copyFileSync(join(modules, '@fontsource/instrument-sans/LICENSE'), join(site, 'O
 
 // whole static files for embedding in Word documents
 const FACES = ['400Regular', '700Bold', '400Regular_Italic', '700Bold_Italic'];
-for (const [pkg, names] of [['public-sans', FACES], ['figtree', FACES], ['source-sans-3', FACES], ['stix-two-text', FACES], ['source-serif-4', FACES], ['ibm-plex-sans', FACES], ['jetbrains-mono', FACES.slice(0, 2)]]) {
+for (const [pkg, names] of [['public-sans', FACES], ['figtree', FACES], ['source-sans-3', FACES], ['stix-two-text', FACES], ['source-serif-4', FACES], ['ibm-plex-sans', FACES], ['jetbrains-mono', FACES.slice(0, 2)], ['bricolage-grotesque', ['700Bold']]]) {
   for (const name of names) {
     const dir = join(modules, '@expo-google-fonts', pkg, name);
     copyFileSync(join(dir, readdirSync(dir).find((file) => file.endsWith('.ttf'))), join(out, 'docx', `${pkg}-${name}.ttf`));

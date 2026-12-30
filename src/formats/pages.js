@@ -44,7 +44,8 @@ function removeForeignStyles(doc) {
 }
 
 function placePages(model, doc) {
-  const { page } = model.theme;
+  const { theme } = model;
+  const { page } = theme;
   removeForeignStyles(doc);
   const layout = readLayout(doc, model.theme.ink);
   const sheets = paginate(layout, (page.height - page.top - page.bottom) / PT);
@@ -53,6 +54,8 @@ function placePages(model, doc) {
 
   const credit = model.attribution && layout.running(ATTRIBUTION.text, 'attribution');
 
+  const head = doc.querySelector('header').getBoundingClientRect();
+  const band = !theme.band ? 0 : model.options.cover ? page.height : Math.min(page.height, page.top + (head.bottom - doc.body.getBoundingClientRect().top - sheets[0].start) * PT);
   const pages = sheets.map((sheet, index) => {
     const out = [];
     const put = (item, origin, from, to) => { // origin: the layout position that lands on the top margin
@@ -72,6 +75,7 @@ function placePages(model, doc) {
       if (table && item.type === 'box' && item.top < table.headBottom - 1 && item.bottom < table.bottom - 1) continue; // drawn with the head
       put(item, sheet.start - (table ? table.height : 0), sheet.start, sheet.end);
     }
+    if (band && !index) out.unshift({ item: { type: 'box', colour: theme.band.match(/../g).map((part) => parseInt(part, 16) / 255), radius: 0 }, x: 0, width: page.width, top: 0, bottom: band });
     const line = ({ items }, x, top) => items.forEach((item) => out.push({ item, x: x + item.x * PT, width: item.width * PT, top, bottom: top + (item.bottom - item.top) * PT }));
     const cover = model.options.cover && !index;
     if (index && model.options.header) line(header, page.side, page.top - 34);
@@ -90,7 +94,7 @@ function placePages(model, doc) {
     return { level: heading.level, text: heading.text, entry: heading.entry, page: index, top: page.top + (heading.top - sheets[index].start) * PT };
   });
   const placed = new Set(pages.flat().map(({ item }) => item));
-  return { pages, headings, lost: layout.items.filter((item) => !['box', 'link'].includes(item.type) && !placed.has(item)).length };
+  return { pages, headings, band, lost: layout.items.filter((item) => !['box', 'link'].includes(item.type) && !placed.has(item)).length };
 }
 
 /* Draws one page onto a canvas, `width` device pixels wide. */

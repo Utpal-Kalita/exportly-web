@@ -7,7 +7,7 @@ import { parseMarkdown } from '../src/document/markdown.js';
 import { readMath } from '../src/document/math.js';
 import { buildModel } from '../src/document/model.js';
 import { toOmml } from '../src/document/omml.js';
-import { THEMES } from '../src/document/themes.js';
+import { FAMILIES, THEMES } from '../src/document/themes.js';
 import { renderDocx } from '../src/formats/docx.js';
 import { renderHtml } from '../src/formats/html.js';
 import { renderMarkdown } from '../src/formats/markdown.js';
@@ -107,8 +107,18 @@ test('the Word file is complete in every style', async () => {
     assert.match(xml, /<w:pStyle w:val="Heading1"\/>/);
     assert.ok(xml.includes(`w:w="${Math.round(theme.page.width * 20)}"`));
     assert.doesNotMatch(xml, /undefined(?!thing)|NaN|\[object/);
-    assert.equal(Object.keys(files).filter((name) => name.endsWith('.odttf')).length, 6);
+    assert.equal(Object.keys(files).filter((name) => name.endsWith('.odttf')).length, FAMILIES[theme.font.display]?.headings ? 7 : 6); // a heading font adds its bold
   }
+});
+
+test('Word gets the colour behind the title and quotes on a colour', async () => {
+  const model = buildModel({ ...answer('> Quoted\n>\n> - point'), theme: THEMES.aesthetic });
+  const zipped = await renderDocx(model, loadAsset, { band: 200 });
+  const files = unzip(await zipped.arrayBuffer());
+  assert.match(files['word/header2.xml'].toString(), /behindDoc="1".*cy="2540000"/);
+  assert.match(files['word/_rels/header2.xml.rels'].toString(), /media\/band\.gif/);
+  assert.equal(files['word/media/band.gif'].subarray(13, 16).toString('hex').toUpperCase(), THEMES.aesthetic.band);
+  assert.match(files['word/document.xml'].toString(), new RegExp(`<w:tbl>.*w:fill="${THEMES.aesthetic.note}".*Quoted.*point.*</w:tbl>`));
 });
 
 test('nothing is dropped silently', () => {

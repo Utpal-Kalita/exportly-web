@@ -5,6 +5,7 @@ import { readMath } from '../document/math.js';
 import { blockIsRtl, contentsOf, formatDate, isLabel, missingImageText, tableLayout } from '../document/model.js';
 import { toOmml } from '../document/omml.js';
 import { FAMILIES } from '../document/themes.js';
+import { bandSpace } from './html-style.js';
 import { zip } from './zip.js';
 
 const tw = (points) => Math.round(points * 20); // twentieths of a point
@@ -24,10 +25,11 @@ const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const PICTURES = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif' };
 
 /* loadAsset(path) -> Uint8Array, for files under assets/doc. `headings` are the ones laid out for
- * the PDF: their pages fill the table of contents until Word counts its own. */
-export async function renderDocx(model, loadAsset, headings = []) {
+ * the PDF: their pages fill the table of contents until Word counts its own. `band` is the height
+ * of the colour behind the title there. */
+export async function renderDocx(model, loadAsset, { headings = [], band = 0 } = {}) {
   const { theme, options } = model;
-  const { page, size, leading, ink, soft, line, tint, syntax } = theme;
+  const { page, size, leading, ink, soft, line, tint, panel, syntax } = theme;
   const monoName = FAMILIES[theme.font.mono].name;
   const relations = [];
   const media = [];
@@ -93,7 +95,9 @@ export async function renderDocx(model, loadAsset, headings = []) {
   const startsPage = options.cover || (contents.length > 0 && options.breaks); // the text begins on a page of its own
   const firstBlock = model.turns[0] && model.turns[0].blocks[0];
   const named = model.turns.some((turn) => turn.role === 'user') && model.turns[0].role !== 'part'; // then the page starts with who speaks
-  /* context: { left, quote, question, list } describes where a block sits */
+  const AFTER = '<w:p><w:pPr><w:pStyle w:val="AfterTable"/></w:pPr></w:p>';
+  const room = (context) => context.room || page.content;
+  /* context: { left, room, quote, note, question, list } describes where a block sits */
   const paragraph = (content, context, { style, newPage, number, rtl, keepNext, border = '', shade, right = context.question ? context.question.right : 0, centre, tight, first, close } = {}) => {
     const left = context.left || 0;
     const quote = context.quote && !border ? `<w:pBdr><w:left w:val="single" w:sz="18" w:space="9" w:color="${soft}"/></w:pBdr>` : '';
@@ -118,6 +122,16 @@ export async function renderDocx(model, loadAsset, headings = []) {
     return paragraph(marked, context, { style: style || context.style, keepNext: isLabel(block), newPage, rtl, number: context.number, tight: context.tight, first: context.first, close: context.close });
   };
 
+  /* A quote on a colour: a table of one cell, as the lists in it would leave gaps in coloured paragraphs. */
+  const note = (block, context) => {
+    const left = context.left || 0;
+    const width = room(context) - left;
+    const side = 14;
+    const inner = blocks(block.blocks, { note: true, room: width - side * 2 }).replace(/<w:p><w:pPr><w:pStyle w:val="AfterTable"\/><\/w:pPr><\/w:p>$/, '');
+    return `<w:tbl><w:tblPr><w:tblW w:w="${tw(width)}" w:type="dxa"/>${left ? `<w:tblInd w:w="${tw(left)}" w:type="dxa"/>` : ''}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="${tw(10)}" w:type="dxa"/><w:left w:w="${tw(side)}" w:type="dxa"/><w:bottom w:w="${tw(3)}" w:type="dxa"/><w:right w:w="${tw(side)}" w:type="dxa"/></w:tblCellMar></w:tblPr>` +
+      `<w:tblGrid><w:gridCol w:w="${tw(width)}"/></w:tblGrid><w:tr><w:tc><w:tcPr><w:tcW w:w="${tw(width)}" w:type="dxa"/><w:shd w:val="clear" w:color="auto" w:fill="${theme.note}"/></w:tcPr>${inner}${/<\/w:tbl>$/.test(inner) || !inner ? AFTER : ''}</w:tc></w:tr></w:tbl>${AFTER}`;
+  };
+
   const RENDER = {
     paragraph: (block, context) => {
       const top = !context.style && !context.quote && context.list === undefined;
@@ -131,7 +145,7 @@ export async function renderDocx(model, loadAsset, headings = []) {
     },
     code: (block, context) => {
       const panel = context.question && context.question.fill;
-      const fill = theme.code === 'frame' ? 'FFFFFF' : tint;
+      const fill = theme.code === 'frame' ? 'FFFFFF' : panel || tint;
       const options = { shade: fill, border: panelBorder(theme.code === 'frame' ? line : fill), right: 8 };
       const inset = panel ? context : { ...context, left: (context.left || 0) + 8 }; // in a tinted panel, code is part of it
       const name = languageName(block.lang);
@@ -155,11 +169,10 @@ export async function renderDocx(model, loadAsset, headings = []) {
         return lead;
       }).join('');
     },
-    quote: (block, context) => blocks(block.blocks, { ...context, quote: true, left: (context.left || 0) + 14 }),
-    rule: (block, context) => paragraph('', context, { style: 'Rule', border: `<w:pBdr><w:bottom w:val="single" w:sz="4" w:space="1" w:color="${line}"/></w:pBdr>` }),
+    quote: (block, context) => (theme.note && !context.note && !context.question ? note(block, context) : blocks(block.blocks, { ...context, quote: true, left: (context.left || 0) + 14 })),
+    rule: (block, context) => paragraph('', theme.band ? { ...context, left: (page.content - 54) / 2 } : context, { style: 'Rule', ...(theme.band ? { right: (page.content - 54) / 2 } : {}), border: `<w:pBdr><w:bottom w:val="single" w:sz="${theme.band ? 24 : 4}" w:space="1" w:color="${theme.band || line}"/></w:pBdr>` }),
     image: (block, context) => {
-      const room = page.content - (context.left || 0);
-      const xml = picture(block, room);
+      const xml = picture(block, room(context) - (context.left || 0));
       if (!xml) {
         const href = safeHref(block.src);
         const text = run(missing(block)) + (href ? run(' ') + inline([{ text: href, href }]) : '');
@@ -170,16 +183,17 @@ export async function renderDocx(model, loadAsset, headings = []) {
     },
     table: (block, context) => {
       const left = context.left || 0;
-      const width = page.content - left;
+      const width = room(context) - left;
       const { shares, scale, side } = tableLayout(block, theme, width);
       const widths = shares.map((share) => tw(width * share));
-      const cell = (tokens, c, head) => `<w:tc><w:tcPr><w:tcW w:w="${widths[c]}" w:type="dxa"/>` +
-        `${head ? `<w:tcBorders><w:bottom w:val="single" w:sz="8" w:space="0" w:color="${soft}"/></w:tcBorders>${theme.head === 'plain' ? '' : `<w:shd w:val="clear" w:color="auto" w:fill="${theme.head === 'fill' ? theme.accent : tint}"/>`}<w:vAlign w:val="bottom"/>` : ''}</w:tcPr>` +
+      const plainTable = theme.table === 'soft';
+      const cell = (tokens, c, head, tinted) => `<w:tc><w:tcPr><w:tcW w:w="${widths[c]}" w:type="dxa"/>` +
+        `${head ? `${plainTable ? '' : `<w:tcBorders><w:bottom w:val="single" w:sz="8" w:space="0" w:color="${soft}"/></w:tcBorders>`}${theme.head === 'plain' ? '' : `<w:shd w:val="clear" w:color="auto" w:fill="${theme.head === 'fill' ? theme.accent : theme.band || tint}"/>`}<w:vAlign w:val="bottom"/>` : tinted ? `<w:shd w:val="clear" w:color="auto" w:fill="${tint}"/>` : ''}</w:tcPr>` +
         `<w:p><w:pPr><w:pStyle w:val="TableText"/>${head ? '<w:keepNext/>' : ''}${blockIsRtl(tokens) ? '<w:bidi/>' : ''}${block.align[c] ? `<w:jc w:val="${block.align[c]}"/>` : ''}</w:pPr>` +
-        `${sized(inline(tokens, { bold: head, rtl: blockIsRtl(tokens), ...(head && theme.head === 'fill' ? { colour: 'FFFFFF' } : {}) }), scale, size.table)}</w:p></w:tc>`;
-      const row = (tokens, head) => `<w:tr><w:trPr>${tokens.every((t) => t.reduce((n, x) => n + (x.text || '').length, 0) < 900) ? '<w:cantSplit/>' : ''}${head ? '<w:tblHeader/>' : ''}</w:trPr>${tokens.map((t, c) => cell(t, c, head)).join('')}</w:tr>`;
+        `${sized(inline(tokens, { bold: head, rtl: blockIsRtl(tokens), ...(head && (theme.head === 'fill' || plainTable) ? { colour: plainTable ? theme.accent : 'FFFFFF' } : {}) }), scale, size.table)}</w:p></w:tc>`;
+      const row = (tokens, head, tinted) => `<w:tr><w:trPr>${tokens.every((t) => t.reduce((n, x) => n + (x.text || '').length, 0) < 900) ? '<w:cantSplit/>' : ''}${head ? '<w:tblHeader/>' : ''}</w:trPr>${tokens.map((t, c) => cell(t, c, head, tinted)).join('')}</w:tr>`;
       return `<w:tbl><w:tblPr><w:tblStyle w:val="DocumentTable"/><w:tblW w:w="${tw(width)}" w:type="dxa"/>${left ? `<w:tblInd w:w="${tw(left)}" w:type="dxa"/>` : ''}<w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="${tw(side)}" w:type="dxa"/><w:right w:w="${tw(side)}" w:type="dxa"/></w:tblCellMar><w:tblLook w:val="0420" w:firstRow="1" w:noVBand="1"/></w:tblPr>` +
-        `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${row(block.head, true)}${block.rows.map((r) => row(r, false)).join('')}</w:tbl>` +
+        `<w:tblGrid>${widths.map((w) => `<w:gridCol w:w="${w}"/>`).join('')}</w:tblGrid>${row(block.head, true)}${block.rows.map((r, n) => row(r, false, plainTable && n % 2 === 1)).join('')}</w:tbl>` +
         '<w:p><w:pPr><w:pStyle w:val="AfterTable"/></w:pPr></w:p>';
     }
   };
@@ -190,7 +204,7 @@ export async function renderDocx(model, loadAsset, headings = []) {
 
   const rule = (side, colour, width, space) => `<w:${side} w:val="single" w:sz="${width}" w:space="${space}" w:color="${colour}"/>`;
   const QUESTION = {
-    panel: { left: 8, right: 8, fill: tint, border: panelBorder(tint) },
+    panel: { left: 8, right: 8, fill: panel, border: panelBorder(panel) },
     rules: { left: 0, right: 0, border: `<w:pBdr>${rule('top', soft, 6, 8)}${rule('bottom', soft, 6, 8)}</w:pBdr>` },
     plain: { left: 0, right: 0, border: '' },
     edge: { left: 14, right: 0, border: `<w:pBdr>${rule('left', theme.link, 24, 10)}</w:pBdr>` }
@@ -221,7 +235,7 @@ export async function renderDocx(model, loadAsset, headings = []) {
     const question = turn.role === 'user' && QUESTION[theme.question];
     const context = question ? { question, left: question.left, style: 'Question' } : {};
     const speaker = conversation && turn.role !== 'part';
-    if (speaker) body += paragraph(run(turn.name), context, { style: 'Speaker', newPage: startsPage && turn === model.turns[0], keepNext: true, right: question ? question.right : 0 });
+    if (speaker) body += paragraph(run(turn.name, question && theme.band ? { colour: theme.accent } : {}), context, { style: 'Speaker', newPage: startsPage && turn === model.turns[0], keepNext: true, right: question ? question.right : 0 });
     body += blocks(turn.blocks, { ...context, first: speaker });
     if (question) body += '<w:p><w:pPr><w:pStyle w:val="AfterTable"/></w:pPr></w:p>';
   }
@@ -245,7 +259,8 @@ export async function renderDocx(model, loadAsset, headings = []) {
     { name: 'word/fontTable.xml', data: fonts.table },
     { name: 'word/_rels/fontTable.xml.rels', data: rels(fonts.relations) },
     { name: 'word/header1.xml', data: `${XML}<w:hdr ${NS}>${paragraph(options.header ? run(title) : '', {}, { style: 'Header' })}</w:hdr>` },
-    { name: 'word/header2.xml', data: `${XML}<w:hdr ${NS}><w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr></w:p></w:hdr>` },
+    { name: 'word/header2.xml', data: `${XML}<w:hdr ${NS}><w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr>${band ? behindPage(page.width, band) : ''}</w:p></w:hdr>` },
+    ...(band ? [{ name: 'word/_rels/header2.xml.rels', data: rels([{ id: 'rId1', type: 'image', target: 'media/band.gif' }]) }, { name: 'word/media/band.gif', data: onePixel(theme.band) }] : []),
     { name: 'word/footer1.xml', data: `${XML}<w:ftr ${NS}><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>${options.pageNumbers ? `${field('PAGE')}${run(' of ')}${field('NUMPAGES')}` : ''}</w:p></w:ftr>` },
     { name: 'word/footer2.xml', data: `${XML}<w:ftr ${NS}><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr></w:p></w:ftr>` },
     ...media.map((item) => ({ name: 'word/media/' + item.name, data: item.bytes })),
@@ -253,6 +268,16 @@ export async function renderDocx(model, loadAsset, headings = []) {
   ], model.exportedAt);
   return new Blob([blob], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 }
+
+/* A GIF of one pixel, stretched behind the title: Word has no simpler way to colour part of a page. */
+const onePixel = (hex) => new Uint8Array([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 1, 0, 1, 0, 0x80, 0, 0, ...hex.match(/../g).map((part) => parseInt(part, 16)), 0, 0, 0, 0x2c, 0, 0, 0, 0, 1, 0, 1, 0, 0, 2, 2, 0x44, 1, 0, 0x3b]);
+const behindPage = (width, height) => {
+  const extent = `cx="${emu(width)}" cy="${emu(height)}"`;
+  const at = (axis) => `<wp:position${axis} relativeFrom="page"><wp:posOffset>0</wp:posOffset></wp:position${axis}>`;
+  return `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="0" distR="0" simplePos="0" relativeHeight="1" behindDoc="1" locked="1" layoutInCell="1" allowOverlap="1"><wp:simplePos x="0" y="0"/>${at('H')}${at('V')}<wp:extent ${extent}/><wp:effectExtent l="0" t="0" r="0" b="0"/><wp:wrapNone/><wp:docPr id="9001" name="Title colour" descr=""/>` +
+    '<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic><pic:nvPicPr><pic:cNvPr id="9001" name="band.gif"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill>' +
+    `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext ${extent}/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:anchor></w:drawing></w:r>`;
+};
 
 const rels = (entries) => `${XML}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${entries.map((entry) =>
   `<Relationship Id="${entry.id}" Type="${entry.full || REL + entry.type}" Target="${esc(entry.target)}"${entry.external ? ' TargetMode="External"' : ''}/>`).join('')}</Relationships>`;
@@ -290,11 +315,11 @@ function styles(theme, language, options) {
     style('CoverTitle', 'Cover Title', { based: 'Title', next: 'Normal', p: space(theme.titleSpace + (theme.page.height - theme.page.top - theme.page.bottom) * 0.27, options.cover ? 10 : 13, leading.title), r: display + type(size.title * 1.28, { bold: true, colour: accent, track: Math.round(size.title * theme.track * 20) }) }) +
     style('CoverKind', 'Cover Subtitle', { p: `${space(0, 24, 1.35)}${theme.centred ? '<w:jc w:val="center"/>' : ''}`, r: type(size.h2, { colour: soft }) }) +
     style('ContentsTitle', 'Contents Title', { next: 'Normal', p: `<w:keepNext/>${space(0, 10, 1.3)}`, r: display + type(size.h1, { bold: true, colour: accent }) }) +
-    style('TOC1', 'toc 1', { p: `<w:tabs><w:tab w:val="right" w:pos="${tw(theme.page.content)}"/></w:tabs>${space(8, 0, 1.4)}`, r: '<w:b/><w:bCs/>' }) +
+    style('TOC1', 'toc 1', { p: `<w:tabs><w:tab w:val="right" w:pos="${tw(theme.page.content)}"/></w:tabs>${space(8, 0, 1.4)}`, r: `<w:b/><w:bCs/>${theme.band ? `<w:color w:val="${accent}"/>` : ''}` }) +
     style('TOC2', 'toc 2', { p: `<w:tabs><w:tab w:val="right" w:pos="${tw(theme.page.content)}"/></w:tabs>${space(4, 0, 1.4)}<w:ind w:left="${tw(14)}"/>` }) +
     style('Details', 'Document Details', { p: theme.centred ? `${space(0, 0, 1.5)}<w:jc w:val="center"/>` : `<w:tabs><w:tab w:val="left" w:pos="${tw(58)}"/></w:tabs>${space(0, 0, 1.5)}<w:ind w:left="${tw(58)}" w:hanging="${tw(58)}"/>`, r: type(size.small, { colour: soft }) }) +
-    style('DetailsLast', 'Document Details Last', { based: 'Details', p: `${theme.headRule ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="12" w:color="${accent}"/></w:pBdr>` : ''}${space(0, theme.titleGap, 1.5)}` }) +
-    heading(1, size.h1, 26, 8) + heading(2, size.h2, 21, 7) + heading(3, size.h3, 16, 5) + heading(4, size.h4, 13, 4, soft) + heading(5, size.h4, 13, 4, soft) + heading(6, size.h4, 13, 4, soft) +
+    style('DetailsLast', 'Document Details Last', { based: 'Details', p: `${theme.headRule ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="12" w:color="${accent}"/></w:pBdr>` : ''}${space(0, theme.titleGap + (theme.band ? bandSpace(theme) : 0), 1.5)}` }) +
+    heading(1, size.h1, 26, 8) + heading(2, size.h2, 21, 7) + heading(3, size.h3, 16, 5, theme.band ? ink : accent) + heading(4, size.h4, 13, 4, soft) + heading(5, size.h4, 13, 4, soft) + heading(6, size.h4, 13, 4, soft) +
     style('Prose', 'Prose', { p: theme.prose === 'justified' ? '<w:jc w:val="both"/>' : '' }) +
     style('ProseRunOn', 'Prose Run-on', { based: 'Prose', p: `<w:ind w:firstLine="${tw(15)}"/>` }) +
     style('Speaker', 'Speaker', { next: 'Normal', p: `<w:keepNext/>${space(14, 4, 1.3)}`, r: type(size.small, { bold: true, colour: soft }) }) +
@@ -311,13 +336,13 @@ function styles(theme, language, options) {
     style('Header', 'header', { p: space(0, 0, 1.3), r: type(size.small - 0.75, { colour: soft }) }) +
     style('Footer', 'footer', { p: `${space(0, 0, 1.3)}<w:jc w:val="right"/>`, r: type(size.small - 0.75, { colour: soft }) }) +
     '<w:style w:type="table" w:default="1" w:styleId="TableNormal"><w:name w:val="Normal Table"/><w:tblPr><w:tblInd w:w="0" w:type="dxa"/><w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/><w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style>' +
-    `<w:style w:type="table" w:styleId="DocumentTable"><w:name w:val="Document Table"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>${(theme.table === 'grid' ? ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] : ['top', 'bottom', 'insideH']).map((side) => `<w:${side} w:val="single" w:sz="${theme.table === 'rules' && side !== 'insideH' ? 8 : 4}" w:space="0" w:color="${theme.table === 'rules' && side !== 'insideH' ? soft : line}"/>`).join('')}</w:tblBorders>` +
+    `<w:style w:type="table" w:styleId="DocumentTable"><w:name w:val="Document Table"/><w:basedOn w:val="TableNormal"/><w:tblPr><w:tblBorders>${(theme.table === 'soft' ? [] : theme.table === 'grid' ? ['top', 'left', 'bottom', 'right', 'insideH', 'insideV'] : ['top', 'bottom', 'insideH']).map((side) => `<w:${side} w:val="single" w:sz="${theme.table === 'rules' && side !== 'insideH' ? 8 : 4}" w:space="0" w:color="${theme.table === 'rules' && side !== 'insideH' ? soft : line}"/>`).join('')}</w:tblBorders>` +
     `<w:tblCellMar><w:top w:w="${tw(5)}" w:type="dxa"/><w:left w:w="${tw(6.5)}" w:type="dxa"/><w:bottom w:w="${tw(5)}" w:type="dxa"/><w:right w:w="${tw(6.5)}" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`;
 }
 
-function numberingXml({ soft }, lists) {
+function numberingXml({ soft, accent, band }, lists) {
   const level = (n, format, text, extra = '') => `<w:lvl w:ilvl="${n}"><w:start w:val="1"/><w:numFmt w:val="${format}"/><w:lvlText w:val="${text}"/><w:lvlJc w:val="left"/>` +
-    `<w:pPr><w:ind w:left="${tw((n + 1) * LIST_STEP)}" w:hanging="${tw(LIST_STEP - 3)}"/></w:pPr><w:rPr>${extra}<w:color w:val="${soft}"/></w:rPr></w:lvl>`;
+    `<w:pPr><w:ind w:left="${tw((n + 1) * LIST_STEP)}" w:hanging="${tw(LIST_STEP - 3)}"/></w:pPr><w:rPr>${extra}<w:color w:val="${band && !extra.includes('Symbol') ? accent : soft}"/></w:rPr></w:lvl>`;
   const nine = Array.from({ length: 9 }, (_, n) => n);
   const bullets = ['•', '–'];
   const box = (id, glyph) => `<w:abstractNum w:abstractNumId="${id}"><w:multiLevelType w:val="hybridMultilevel"/>${nine.map((n) => level(n, 'bullet', glyph, '<w:rFonts w:ascii="Segoe UI Symbol" w:hAnsi="Segoe UI Symbol" w:eastAsia="Segoe UI Symbol" w:cs="Segoe UI Symbol"/>')).join('')}</w:abstractNum>`;
@@ -328,9 +353,9 @@ function numberingXml({ soft }, lists) {
 }
 
 /* The font files a style embeds: { family, face, path }. */
-const embeddedFaces = (theme) => [...new Set([theme.font.text, theme.font.mono])].flatMap((family) =>
+const embeddedFaces = (theme) => [...new Set([theme.font.text, theme.font.mono, ...(theme.font.display ? [theme.font.display] : [])])].flatMap((family) =>
   Object.entries({ Regular: '400Regular', Bold: '700Bold', Italic: '400Regular_Italic', BoldItalic: '700Bold_Italic' })
-    .filter(([face]) => FAMILIES[family].family !== 'modern' || !/Italic/.test(face))
+    .filter(([face]) => (FAMILIES[family].headings ? face === 'Bold' : FAMILIES[family].family !== 'modern' || !/Italic/.test(face)))
     .map(([face, suffix]) => ({ family, face, path: `docx/${family}-${suffix}.ttf` })));
 export const fontFiles = (theme) => embeddedFaces(theme).map(({ path }) => path);
 
