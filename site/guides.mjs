@@ -5,22 +5,34 @@ import { table } from './table.mjs';
 export const GUIDES = [
   {
     path: '/guides/save-chatgpt-conversation-as-pdf', updated: '2026-12-30',
+    preset: { format: 'pdf', style: 'professional' },
+    tool: ['Convert your chat to PDF here', 'Paste the share link, or copy an answer and use Pasted text. The PDF is made in your browser.'],
     title: 'How to save a ChatGPT conversation as a PDF | Exportly',
     heading: 'How to save a ChatGPT conversation as a PDF',
     description: 'Five ways to save a ChatGPT conversation as a PDF, from printing the page to a full data export, with what each one keeps and when to use it.',
     use: 'Five ways compared, including ChatGPT’s own',
     related: ['/chatgpt-to-pdf', '/guides/save-ai-conversations', '/guides/export-chatgpt-answers-to-word'],
     body: `
-<p class="answer">For a quick record, print the page and choose Save as PDF. For a document you want to read again or give to someone, convert the share link with a tool such as Exportly. For everything you ever asked, use ChatGPT’s data export.</p>
-<h2>The five ways at a glance</h2>
+<p class="answer">For a quick record, print the page and choose Save as PDF. For a document you want to read again or give to someone, convert the share link, which you can do on this page. For everything you ever asked, use ChatGPT’s data export.</p>
+<h2>Convert a chat step by step</h2>
+<ol>
+<li>Open the conversation in ChatGPT and choose Share. Create the link and copy it.</li>
+<li>Paste it into the field above and choose Import conversation.</li>
+<li>Look through the pages. Change the title, pick a style, and use Edit document to leave out parts you do not need.</li>
+<li>Choose Export PDF, then Download.</li>
+</ol>
+<figure>{{img previews/chatgpt-chat-in-exportly-before-pdf-export.webp | A ChatGPT conversation in Exportly: the pages on the left, the title, document type, style and format on the right | (max-width: 760px) 100vw, 720px}}<figcaption>After the import: the pages on the left, your choices on the right</figcaption></figure>
+<p>The result is laid out as a document: a title, page numbers, table headings that repeat, and equations that are typeset.</p>
+<p>A share link can be opened by anyone who has it. For a chat with private details, do not make one. Use the copy button under the answer and paste the text under Pasted text instead. If you did make a link, you can delete it afterwards: in ChatGPT, open Settings, then Data controls, then Shared links.</p>
+<h2>All five ways compared</h2>
 ${table(['Way', 'Good for', 'Weak point'], [
-  ['Print the page', 'A quick record of one chat', 'Looks like the chat window'],
   ['Convert the share link', 'A document to read, print or hand in', 'The link is public while it exists'],
+  ['Print the page', 'A quick record of one chat', 'Looks like the chat window'],
   ['Deep research download', 'Reports from deep research', 'Only for those reports'],
   ['Copy to a word processor', 'A single answer you want to rewrite', 'Formatting needs repair'],
   ['Data export', 'A backup of every chat', 'Can take days, and is not a PDF']
 ])}
-<h2>1. Print the page</h2>
+<h2>Print the page</h2>
 <ol>
 <li>Open the conversation in a browser on a computer.</li>
 <li>Scroll from the top to the bottom, so that all messages are loaded.</li>
@@ -28,26 +40,20 @@ ${table(['Way', 'Good for', 'Weak point'], [
 <li>Choose Save as PDF as the printer, and save.</li>
 </ol>
 <p>Look through the preview before you save. Wide tables and long lines of code can be cut off at the edge, and a page can end in the middle of an equation. Landscape paper or a smaller scale often helps.</p>
-<h2>2. Convert the share link</h2>
-<ol>
-<li>In the conversation, choose Share and copy the link.</li>
-<li>Paste it into <a href="/chatgpt-to-pdf">Exportly’s ChatGPT to PDF converter</a>.</li>
-<li>Pick a style and export the PDF.</li>
-</ol>
-<p>The result is laid out as a document: a title, page numbers, table headings that repeat, and equations that are typeset. You can also remove parts first.</p>
-<p>A share link can be opened by anyone who has it. Do not share a chat with private details this way. Copy the text and paste it instead, or delete the link afterwards: in ChatGPT, open Settings, then Data controls, then Shared links.</p>
-<h2>3. Download a deep research report</h2>
+<h2>Download a deep research report</h2>
 <p>Reports from ChatGPT’s deep research have a download of their own. OpenAI’s <a href="https://help.openai.com/en/articles/10500283-deep-research-in-chatgpt">help page</a> lists PDF, Word and Markdown. If your chat is such a report, start there. Ordinary chats do not have this.</p>
-<h2>4. Copy into Word or Google Docs</h2>
+<h2>Copy into Word or Google Docs</h2>
 <p>Use the copy button under an answer, paste it into your word processor and save as PDF from there. This makes sense when you plan to rewrite the text anyway. Expect to fix equations and tables. <a href="/guides/export-chatgpt-answers-to-word">Another guide</a> shows how.</p>
-<h2>5. Export all your data</h2>
+<h2>Export all your data</h2>
 <p>In Settings, open Data controls and choose Export data. OpenAI <a href="https://help.openai.com/en/articles/7260999-exporting-your-chatgpt-history-and-data">says</a> it can take up to seven days, and the download link works for 24 hours. You get a ZIP file with all your chats, not a PDF for each.</p>
-<p>To make a PDF of one of them, choose that ZIP file under File in Exportly and pick the conversation.</p>
+<p>To make a PDF of one of them, choose that ZIP file under File at the top of this page and pick the conversation.</p>
 <h2>What gets lost</h2>
 <p>Pictures are the usual gap. A shared chat does not contain the files you uploaded or the pictures ChatGPT made. If one matters, save it separately while you still have the chat open.</p>`
   },
   {
     path: '/guides/export-chatgpt-answers-to-word', updated: '2026-12-30',
+    preset: { format: 'docx', style: 'professional' },
+    tool: ['Get the answer as a Word file', 'Paste a share link or the copied text. You get a .docx file with real headings, tables and equations.'],
     title: 'How to export ChatGPT answers to Word | Exportly',
     heading: 'How to export ChatGPT answers to Word',
     description: 'Paste ChatGPT answers into Word without stray symbols. How to fix headings, tables, code and equations by hand, and when to use a .docx file instead.',
@@ -77,7 +83,8 @@ ${table(['Way', 'Good for', 'Weak point'], [
 <h3>Equations</h3>
 <p>Raw code such as <code>\\frac{a}{b}</code> is LaTeX. Word can read it: <a href="/guides/export-equations-from-chatgpt">see the steps</a>.</p>
 <h2>Or start with a Word file</h2>
-<p><a href="/chatgpt-to-word">Exportly’s ChatGPT to Word page</a> takes a share link or the copied text and returns a .docx file. Headings use Word’s styles, tables are tables, and equations can be edited in Word. It pays off when an answer is longer than a page, or when you want several answers in one file.</p>
+<p>The converter at the top of this page takes a share link or the copied text and returns a .docx file. <a href="/chatgpt-to-word">What each part becomes in Word</a> is on its own page. Headings use Word’s styles, tables are tables, and equations can be edited in Word. It pays off when an answer is longer than a page, or when you want several answers in one file.</p>
+<figure>{{img previews/chatgpt-answer-in-word-document.webp | First page of a Word document made from a ChatGPT answer, with a heading, an equation, a table and code | (max-width: 760px) 100vw, 720px}}<figcaption>A Word file from Exportly, opened in LibreOffice</figcaption></figure>
 <h2>Before you send it</h2>
 <ul>
 <li>Search for “As an AI”, “Certainly” and “Would you like me to”. Such lines are easy to miss.</li>
@@ -87,6 +94,8 @@ ${table(['Way', 'Good for', 'Weak point'], [
   },
   {
     path: '/guides/chatgpt-answers-into-study-notes', updated: '2026-12-30',
+    preset: { format: 'pdf', style: 'aesthetic', purpose: 'study' },
+    tool: ['Turn your chat into study notes', 'Paste the share link or the text of your chat. The parts are sorted into topics, key terms and a summary.'],
     title: 'How to turn ChatGPT answers into study notes | Exportly',
     heading: 'How to turn ChatGPT answers into study notes',
     description: 'A simple method for study notes from ChatGPT: ask in a structure you can revise from, check the facts, cut the text, and test yourself with it.',
@@ -112,7 +121,8 @@ ${table(['Way', 'Good for', 'Weak point'], [
 <h2>4. Turn it into questions</h2>
 <p>Recalling something from memory helps you keep it far more than reading it again. Put the practice questions at the end of the notes, and answer them on paper before you look up. Then ask the assistant for the answers and compare.</p>
 <h2>5. Make it a document</h2>
-<p>Notes that stay in a chat get buried. You can copy them into a notebook app, or let <a href="/ai-study-notes">Exportly’s study notes</a> arrange the chat: it puts the topics in order, collects the bold definitions in a list of key terms, and moves the practice questions and summary to the end. It uses only words from the chat, so do the checking and cutting there or in its editor.</p>
+<p>Notes that stay in a chat get buried. You can copy them into a notebook app, or paste the chat into the field at the top of this page. <a href="/ai-study-notes">Exportly’s study notes</a> put the topics in order, collect the bold definitions in a list of key terms, and move the practice questions and summary to the end. They use only words from the chat, so do the checking and cutting there or in the editor.</p>
+<figure>{{img templates/study-photosynthesis.webp | Study notes on photosynthesis with topics, an equation, a table and key terms | (max-width: 760px) 100vw, 720px}}<figcaption>One topic as study notes, from the example in Exportly</figcaption></figure>
 <h2>A plan for one topic</h2>
 ${table(['When', 'What', 'Time'], [
   ['Day 1', 'Ask, check and cut', '40 minutes'],
@@ -126,11 +136,13 @@ ${table(['When', 'What', 'Time'], [
   },
   {
     path: '/guides/chatgpt-conversation-to-ebook', updated: '2026-12-30',
+    preset: { format: 'pdf', style: 'ebook', purpose: 'ebook' },
+    tool: ['Set your chapters as a book', 'Paste the first chapter here. You can add the others after the import.'],
     title: 'How to turn ChatGPT conversations into an ebook | Exportly',
     heading: 'How to turn ChatGPT conversations into an ebook',
     description: 'Plan an ebook with ChatGPT, write it chapter by chapter, edit out the repetition and check the facts, then make a PDF, Word or EPUB file from it.',
     use: 'From an outline to a finished file',
-    related: ['/chatgpt-to-ebook', '/guides/ai-conversations-to-reports', '/ai-document-generator'],
+    related: ['/ai-to-ebook', '/guides/ai-conversations-to-reports', '/ai-document-generator'],
     body: `
 <p class="answer">Write the outline yourself, use one chat for each chapter, edit the whole text by hand, and only then think about the file. Most of the work is editing. A long chat with a cover on top is not yet a book.</p>
 <h2>1. Decide what the reader can do afterwards</h2>
@@ -161,12 +173,15 @@ ${table(['File', 'Use it for'], [
   ['Word', 'An editor, a proofreader, or a shop that takes manuscripts.'],
   ['EPUB', 'Ebook readers. The text adapts to the screen.']
 ])}
-<p><a href="/chatgpt-to-ebook">Exportly</a> makes the PDF and the Word file: it combines several chats, starts each chapter on a new page and adds a cover and contents. It does not make EPUB. For that, convert the Word file with a program such as Calibre, and check the result on a reader.</p>
+<p><a href="/ai-to-ebook">Exportly</a> makes the PDF and the Word file: it combines several chats, starts each chapter on a new page and adds a cover and contents. It does not make EPUB. For that, convert the Word file with a program such as Calibre, and check the result on a reader.</p>
+<figure>{{img previews/ebook-chapter-page.webp | First page of an ebook chapter with two sections, in the Ebook style | (max-width: 760px) 100vw, 720px}}<figcaption>A chapter page in the Ebook style</figcaption></figure>
 <h2>6. Check the rules</h2>
 <p>Read the terms of your assistant on what you may do with its text. In some countries, text that a machine wrote alone may have no copyright protection, which is one more reason to put in your own work. Shops may also ask: Amazon wants to know about AI-generated text when you publish a Kindle book.</p>`
   },
   {
     path: '/guides/save-ai-conversations', updated: '2026-12-30',
+    preset: { format: 'pdf', style: 'minimal' },
+    tool: ['Save a chat now', 'Paste a share link or copied text, or open the ZIP file of your data export under File.'],
     title: 'How to save AI conversations for later | Exportly',
     heading: 'How to save AI conversations for future reference',
     description: 'Chats and share links can disappear. How to back up ChatGPT, Claude and Gemini conversations, which format to keep, and how to find them again.',
@@ -203,6 +218,8 @@ ${table(['Format', 'Keep it for'], [
   },
   {
     path: '/guides/organise-ai-research-notes', updated: '2026-12-30',
+    preset: { format: 'md', style: 'minimal' },
+    tool: ['Save an answer as Markdown', 'Paste a share link or the copied answer, and get a file for Obsidian, Notion or another note app.'],
     title: 'How to organise AI-generated research notes | Exportly',
     heading: 'How to organise AI-generated research notes',
     description: 'A system for research notes from ChatGPT, Claude and Gemini: separate claims from sources, mark what you have checked, and keep one note per question.',
@@ -237,6 +254,8 @@ ${table(['Part', 'What goes in'], [
   },
   {
     path: '/guides/export-equations-from-chatgpt', updated: '2026-12-30',
+    preset: { format: 'docx', style: 'academic' },
+    tool: ['Convert the equations in your chat', 'Paste a share link, or the text from the copy button. You get a Word file in which you can edit each equation.'],
     title: 'How to export equations from ChatGPT to Word or PDF | Exportly',
     heading: 'How to export mathematical equations from ChatGPT',
     description: 'Get equations from ChatGPT into Word, Google Docs, LaTeX or a PDF without broken symbols. Includes the Word steps for LaTeX and a list of common errors.',
@@ -277,6 +296,8 @@ ${table(['What you see', 'Why', 'What to do'], [
   },
   {
     path: '/guides/ai-conversations-to-reports', updated: '2026-12-30',
+    preset: { format: 'pdf', style: 'professional', purpose: 'business' },
+    tool: ['Put your chat in the order of a report', 'Paste a share link or the copied text. The summary goes first, and you see which parts are missing.'],
     title: 'How to turn AI conversations into reports | Exportly',
     heading: 'How to turn AI conversations into professional reports',
     description: 'Turn a ChatGPT, Claude or Gemini chat into a report people act on: lead with the decision, cut chat phrases, check the figures and lay it out well.',
@@ -307,7 +328,8 @@ ${table(['Part', 'Question it answers'], [
 <h2>5. Mind what you paste</h2>
 <p>Before you put customer data or internal figures into an assistant, ask what your company allows. The same goes for share links, because anyone who has one can open it.</p>
 <h2>6. Lay it out</h2>
-<p>A report needs a title, page numbers, headings that can be scanned and tables that do not break. In Word, use heading styles and one font. Or import the chat into <a href="/ai-document-generator">Exportly’s document generator</a>: with the type Business report it puts the summary first, sorts the parts by their headings and tells you which are missing. Export Word if colleagues will edit it, and PDF if it is final.</p>
+<p>A report needs a title, page numbers, headings that can be scanned and tables that do not break. In Word, use heading styles and one font. Or paste the chat at the top of this page. <a href="/ai-document-generator">Exportly’s document generator</a> starts with the type Business report: it puts the summary first, sorts the parts by their headings and tells you which are missing. Export Word if colleagues will edit it, and PDF if it is final.</p>
+<figure>{{img templates/business-quarter.webp | Quarterly report with an executive summary, background, a table of findings and recommendations | (max-width: 760px) 100vw, 720px}}<figcaption>A business report, from the example in Exportly</figcaption></figure>
 <h2>The last look</h2>
 <p>Read only the headings and the summary. If somebody could decide from those alone, the report is done.</p>`
   }

@@ -101,10 +101,10 @@ const { files } = await exportAll(SAMPLE, { themes: ['professional'], formats: [
 writeFileSync(join(folder, 'word.docx'), files['professional.docx'].bytes);
 execFileSync('soffice', [`-env:UserInstallation=file://${folder}/profile`, '--headless', '--convert-to', 'pdf', '--outdir', folder, join(folder, 'word.docx')], { stdio: 'ignore' });
 execFileSync('pdftoppm', ['-png', '-f', '1', '-l', '1', '-singlefile', '-scale-to-x', '1440', '-scale-to-y', '-1', join(folder, 'word.pdf'), join(folder, 'word')]);
-const word = readFileSync(join(folder, 'word.png')).toString('base64');
+const word = readFileSync(join(folder, 'word.png'));
 rmSync(folder, { recursive: true });
 const painter = await browser.newPage();
-for (const [suffix, width] of WIDTHS) {
+const toWebp = async (name, png, width, suffix = '') => {
   const url = await painter.evaluate(async ([source, wide]) => {
     const image = Object.assign(new Image(), { src: `data:image/png;base64,${source}` });
     await image.decode();
@@ -113,9 +113,21 @@ for (const [suffix, width] of WIDTHS) {
     context.imageSmoothingQuality = 'high';
     context.drawImage(image, 0, 0, canvas.width, canvas.height);
     return canvas.toDataURL('image/webp', 0.86);
-  }, [word, width]);
-  writeFileSync(`${site}previews/chatgpt-answer-in-word-document${suffix}.webp`, Buffer.from(url.split(',')[1], 'base64'));
-}
+  }, [png.toString('base64'), width]);
+  writeFileSync(`${site}previews/${name}${suffix}.webp`, Buffer.from(url.split(',')[1], 'base64'));
+};
+for (const [suffix, width] of WIDTHS) await toWebp('chatgpt-answer-in-word-document', word, width, suffix);
+
+/* Exportly itself, after an import. */
+const tool = await browser.newPage({ viewport: { width: 1240, height: 800 }, deviceScaleFactor: 2, reducedMotion: 'reduce' });
+await tool.goto(`http://127.0.0.1:${PORT}/chatgpt-to-pdf`);
+await tool.click('#sample');
+await tool.waitForSelector('#work-viewer canvas');
+await tool.waitForTimeout(1500); // the small pictures of the styles are drawn last
+const shot = await tool.screenshot({ clip: { x: 0, y: 76, width: 1240, height: 724 } });
+await toWebp('chatgpt-chat-in-exportly-before-pdf-export', shot, 1440);
+await toWebp('chatgpt-chat-in-exportly-before-pdf-export', shot, 320, '-320');
+await tool.close();
 
 /* The previews of shared links. */
 for (const { name, heading, pictures } of SOCIAL) {

@@ -61,7 +61,7 @@ Once a conversation is imported, building the document needs no server.
 - [Gemini and Claude to PDF](https://exportly.pages.dev/ai-to-pdf): Every assistant, alone or together
 - [AI study notes](https://exportly.pages.dev/ai-study-notes): Key terms, topics and a revision summary
 - [AI document generator](https://exportly.pages.dev/ai-document-generator): Reports, proposals, papers and guides
-- [ChatGPT to ebook](https://exportly.pages.dev/chatgpt-to-ebook): A cover, contents and chapters
+- [AI to ebook](https://exportly.pages.dev/ai-to-ebook): A cover, contents and chapters
 
 ## Your documents are made on your device, not on ours
 

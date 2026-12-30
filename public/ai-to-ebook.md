@@ -1,4 +1,4 @@
-# Turn ChatGPT conversations into an ebook
+# Turn AI answers into an ebook
 
 Exportly makes a cover, a contents page and a chapter from each answer. Edit it, then download a PDF or a Word file. Free, with no account.
 
@@ -24,7 +24,7 @@ Each one starts on a new page, on a smaller sheet that is easy to read on a tabl
 
 ## Build it from several chats
 
-A long chat drifts. It is easier to write each chapter in a chat of its own and put the book together here.
+Chapters can come from ChatGPT, Gemini and Claude alike. A long chat drifts, so it is easier to write each chapter in a chat of its own and put the book together here.
 
 1. Import the first chapter from its link or as text.
 2. Choose Add another conversation for each of the others.
@@ -64,4 +64,4 @@ Yes. All six styles work with a cover, contents and chapters.
 - [How to turn ChatGPT conversations into an ebook](https://exportly.pages.dev/guides/chatgpt-conversation-to-ebook): From an outline to a finished file
 - [AI study notes](https://exportly.pages.dev/ai-study-notes): Key terms, topics and a revision summary
 
-This page: https://exportly.pages.dev/chatgpt-to-ebook
+This page: https://exportly.pages.dev/ai-to-ebook

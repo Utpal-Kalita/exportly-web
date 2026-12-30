@@ -60,7 +60,7 @@ ${FACTS}
 
 ${LINK}
 
-The same works on every page listed under Tools. Each starts with the settings for its purpose.
+The same works on every page listed under Tools and Guides. Each starts with the settings for its purpose.
 
 ## Tools
 

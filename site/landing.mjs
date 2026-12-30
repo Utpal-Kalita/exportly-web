@@ -179,7 +179,7 @@ export const LANDING = [
     lede: 'Exportly sorts a conversation into topics, key terms and a summary to revise from, using only the words that are in it. Free, with no account.',
     preset: { format: 'pdf', style: 'aesthetic', purpose: 'study' },
     pictures: ['templates/cheatsheet-statistics', 'templates/study-photosynthesis'],
-    related: ['/chatgpt-to-pdf', '/chatgpt-to-ebook', '/guides/chatgpt-answers-into-study-notes', '/guides/export-equations-from-chatgpt'],
+    related: ['/chatgpt-to-pdf', '/ai-to-ebook', '/guides/chatgpt-answers-into-study-notes', '/guides/export-equations-from-chatgpt'],
     body: `
 <section class="split wrap">
   <div class="sheets one">{{img templates/study-photosynthesis.webp | Study notes on photosynthesis with a reaction equation, a table of the two stages and a list of key terms | (max-width: 720px) 80vw, 420px}}</div>
@@ -280,10 +280,10 @@ export const LANDING = [
     ])}`
   },
   {
-    path: '/chatgpt-to-ebook', name: 'ChatGPT to ebook', use: 'A cover, contents and chapters',
-    title: 'ChatGPT to ebook: cover, contents and chapters | Exportly',
-    description: 'Turn ChatGPT conversations into an ebook with a cover, a contents page and chapters. Edit and reorder it, then download a PDF or Word file for free.',
-    heading: 'Turn ChatGPT conversations into an ebook',
+    path: '/ai-to-ebook', name: 'AI to ebook', use: 'A cover, contents and chapters',
+    title: 'AI to ebook: turn AI answers into a book | Exportly',
+    description: 'Turn answers from ChatGPT, Gemini or Claude into an ebook with a cover, contents and chapters. Edit it, then download a PDF or Word file for free.',
+    heading: 'Turn AI answers into an ebook',
     lede: 'Exportly makes a cover, a contents page and a chapter from each answer. Edit it, then download a PDF or a Word file. Free, with no account.',
     preset: { format: 'pdf', style: 'ebook', purpose: 'ebook' },
     pictures: ['previews/ebook-chapter-page', 'previews/ebook-contents-page', 'previews/ebook-cover-page'],
@@ -300,7 +300,7 @@ export const LANDING = [
 <section class="split text wrap">
   <h2>Build it from several chats</h2>
   <div>
-    <p>A long chat drifts. It is easier to write each chapter in a chat of its own and put the book together here.</p>
+    <p>Chapters can come from ChatGPT, Gemini and Claude alike. A long chat drifts, so it is easier to write each chapter in a chat of its own and put the book together here.</p>
     <ol>
       <li>Import the first chapter from its link or as text.</li>
       <li>Choose Add another conversation for each of the others.</li>

@@ -14,6 +14,7 @@ export const ANALYTICS = '';
 /* Old or alternative addresses -> the page. */
 export const REDIRECTS = {
   '/chatgpt-to-docx': '/chatgpt-to-word', // the same thing under another name
+  '/chatgpt-to-ebook': '/ai-to-ebook',
   '/blog': '/guides',
   '/resources': '/guides'
 };

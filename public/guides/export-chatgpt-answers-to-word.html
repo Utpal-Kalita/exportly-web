@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-plan="free">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https:; frame-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
 <title>How to export ChatGPT answers to Word | Exportly</title>
 <meta name="description" content="Paste ChatGPT answers into Word without stray symbols. How to fix headings, tables, code and equations by hand, and when to use a .docx file instead.">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -35,10 +35,11 @@
 <link rel="preload" href="/assets/site/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site/site.css">
 <script type="module" src="/assets/site/menu.js"></script>
+<script type="module" src="/assets/app/app.js"></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Article","headline":"How to export ChatGPT answers to Word","description":"Paste ChatGPT answers into Word without stray symbols. How to fix headings, tables, code and equations by hand, and when to use a .docx file instead.","datePublished":"2026-12-30","dateModified":"2026-12-30","inLanguage":"en","image":"https://exportly.pages.dev/assets/site/social/export-chatgpt-answers-to-word.jpg","mainEntityOfPage":"https://exportly.pages.dev/guides/export-chatgpt-answers-to-word","author":{"@id":"https://exportly.pages.dev/#organization"},"publisher":{"@id":"https://exportly.pages.dev/#organization"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Exportly","item":"https://exportly.pages.dev/"},{"@type":"ListItem","position":2,"name":"Guides","item":"https://exportly.pages.dev/guides"},{"@type":"ListItem","position":3,"name":"How to export ChatGPT answers to Word","item":"https://exportly.pages.dev/guides/export-chatgpt-answers-to-word"}]},{"@type":"Organization","@id":"https://exportly.pages.dev/#organization","name":"Exportly","url":"https://exportly.pages.dev/","logo":"https://exportly.pages.dev/assets/site/icon-512.png","contactPoint":{"@type":"ContactPoint","contactType":"customer support","email":"utpaltech2003@gmail.com"}}]}</script>
 </head>
-<body>
-<a class="skip" href="#text">Skip to the text</a>
+<body class="guide" data-format="docx" data-style="professional">
+<a class="skip" href="#tool">Skip to the export tool</a>
 <div class="dark">
 <header class="nav wrap">
   <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
@@ -52,13 +53,137 @@
   <a class="private" href="/privacy"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.2 2.8 3.1v4.2c0 3.3 2.1 6 5.2 7.5 3.1-1.5 5.2-4.2 5.2-7.5V3.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Made in your browser</a>
 </header>
 </div>
-<main id="text">
-<div class="wrap article">
+
+<main>
+<div id="opening" class="wrap article">
 <nav class="crumbs" aria-label="Breadcrumb"><a href="/">Exportly</a> / <a href="/guides">Guides</a></nav>
-<article>
 <h1>How to export ChatGPT answers to Word</h1>
 <p class="date">Updated <time datetime="2026-12-30">30 December 2026</time></p>
 <p class="answer">For a paragraph or two, copy and paste is fine. For an answer with tables, code or equations, a finished .docx file saves you the repairs. This guide covers both.</p>
+</div>
+
+<div class="dark">
+<div id="tool" class="hero wrap" data-step="import">
+  <div class="intro">
+    <h2>Get the answer as a Word file</h2>
+    <p>Paste a share link or the copied text. You get a .docx file with real headings, tables and equations.</p>
+  </div>
+
+  <section class="import" aria-label="Import a conversation">
+    <div class="tabs" role="tablist" aria-label="What to import">
+      <button type="button" role="tab" id="tab-link" aria-controls="panel-link" aria-selected="true">Share link</button>
+      <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1">Pasted text</button>
+      <button type="button" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false" tabindex="-1">File</button>
+    </div>
+    <noscript><p class="no-script">Exportly makes documents in your browser, so it needs JavaScript. Turn it on in your browser settings, then reload this page.</p></noscript>
+    <form id="link-form" novalidate>
+      <div id="panel-link" role="tabpanel" aria-labelledby="tab-link">
+        <div class="urlbar">
+          <label class="hidden" for="url">ChatGPT or Gemini share link</label>
+          <input id="url" type="text" inputmode="url" placeholder="Paste your ChatGPT or Gemini share link..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="status">
+          <button type="button" id="paste">Paste</button>
+        </div>
+      </div>
+      <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
+        <label class="hidden" for="text">Conversation or answer</label>
+        <textarea id="text" spellcheck="false" placeholder="Paste an answer or a whole conversation from ChatGPT, Claude or Gemini. The copy button under an answer keeps its formatting." aria-describedby="status"></textarea>
+      </div>
+      <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+        <label class="drop"><input type="file" id="file" accept=".zip,.json,.md,.markdown,.txt" aria-describedby="status"><strong>Choose a file, or drop it here</strong><span>The data export from ChatGPT or Claude (.zip or .json), or any .md or .txt file. It is read on your device.</span></label>
+        <div id="picker" hidden>
+          <p id="picker-count"></p>
+          <input id="picker-search" type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
+          <div id="picker-list" role="group" aria-label="Conversations"></div>
+          <p id="picker-more"></p>
+          <button type="button" class="primary" id="picker-import" disabled>Import</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="import">Import conversation</button>
+        <button type="button" class="quiet" id="sample">Try a sample</button>
+      </div>
+    </form>
+    <div id="status" role="status"></div>
+    <button type="button" class="quiet" id="paste-instead" hidden>Paste the text instead</button>
+  </section>
+
+
+  <section class="workspace" aria-labelledby="work-title" hidden>
+    <div class="work-head">
+      <div>
+        <h1 id="work-title" tabindex="-1"></h1>
+        <p id="work-meta"></p>
+      </div>
+      <div class="work-actions">
+        <button type="button" class="quiet" id="edit">Edit document</button>
+        <button type="button" class="quiet" id="restart">Start over</button>
+      </div>
+    </div>
+    <div class="editing">
+      <div class="editing-bar">
+        <p>Uncheck a section to leave it out. Fields use Markdown: **bold**, *italic*, $maths$.</p>
+        <button type="button" class="quiet" id="undo" disabled>Undo</button>
+        <button type="button" class="quiet" id="revert" disabled>Revert to original</button>
+      </div>
+      <label class="editing-title"><span class="hidden">Document title</span><input id="edit-title" type="text" maxlength="300" autocomplete="off"></label>
+      <div id="editor" tabindex="-1" role="region" aria-label="Edit the document"></div>
+    </div>
+    <div class="controls">
+      <ul id="notices" hidden></ul>
+      <div>
+        <label class="label" for="title">Document title</label>
+        <input id="title" type="text" maxlength="300" autocomplete="off">
+        <ol id="sources" aria-label="Conversations in this document" hidden></ol>
+        <button type="button" class="plain" id="add" aria-haspopup="dialog">Add another conversation</button>
+      </div>
+      <div>
+        <p class="label" id="type-label">Document type</p>
+        <button type="button" class="chosen" id="type-open" aria-labelledby="type-label type-open" aria-haspopup="dialog">
+          <img id="type-picture" src="/assets/site/styles/aesthetic.webp" alt="" width="44" height="58">
+          <span><strong id="type-name"></strong><span id="type-use"></span></span>
+          <span class="change">Change</span>
+        </button>
+      </div>
+      <fieldset class="strip"><legend class="label">Style</legend><div data-styles="work"></div></fieldset>
+      <fieldset class="formats"><legend class="label">Format</legend><div id="formats"></div></fieldset>
+      <details class="settings">
+        <summary>Page settings</summary>
+        <div class="selects">
+          <label>Paper<select id="set-paper"></select></label>
+          <label>Direction<select id="set-landscape"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+          <label>Font<select id="set-font"></select></label>
+        </div>
+        <label class="option"><input type="checkbox" data-setting="cover"><span>Cover page</span></label>
+        <label class="option"><input type="checkbox" data-setting="contents"><span>Table of contents</span></label>
+        <label class="option"><input type="checkbox" data-setting="running"><span>Header and footer</span></label>
+        <label class="option"><input type="checkbox" data-setting="pageNumbers"><span>Page numbers</span></label>
+        <label class="option"><input type="checkbox" data-setting="source"><span>Link to the conversation</span></label>
+        <label class="option"><input type="checkbox" data-setting="images"><span>Pictures</span></label>
+        <button type="button" class="plain" id="settings-reset" hidden>Reset settings</button>
+      </details>
+      <label class="option" id="attribution-option" hidden><input type="checkbox" id="attribution" checked><span>Show “Made with Exportly” in the footer</span></label>
+      <div class="output">
+        <button type="button" class="primary" id="export">Export PDF</button>
+        <div id="progress" hidden><progress max="1"></progress><span role="status"></span></div>
+        <div id="done" hidden>
+          <p><strong id="file-name"></strong><span id="file-facts"></span></p>
+          <a class="primary" id="download">Download</a>
+          <ul id="file-notes"></ul>
+          <p class="feedback">Something wrong, or an idea? <a href="/contact?topic=feedback" target="_blank">Send feedback</a></p>
+        </div>
+        <p id="export-error" role="alert" hidden></p>
+      </div>
+    </div>
+    <div class="desk">
+      <div class="viewer" id="work-viewer" tabindex="0" role="region" aria-label="Your document, page by page"></div>
+      <button type="button" class="quiet" data-preview>Preview document</button>
+    </div>
+  </section>
+</div>
+</div>
+
+<div id="about">
+<div class="wrap article">
 <h2>Why pasted answers look wrong</h2>
 <p>ChatGPT writes in Markdown, a way to mark up plain text. Two asterisks around a word mean bold, and a line that starts with two number signs is a heading. The chat window shows the result. What reaches Word depends on how you copy.</p>
 <ul>
@@ -81,14 +206,14 @@
 <h3>Equations</h3>
 <p>Raw code such as <code>\frac{a}{b}</code> is LaTeX. Word can read it: <a href="/guides/export-equations-from-chatgpt">see the steps</a>.</p>
 <h2>Or start with a Word file</h2>
-<p><a href="/chatgpt-to-word">Exportly’s ChatGPT to Word page</a> takes a share link or the copied text and returns a .docx file. Headings use Word’s styles, tables are tables, and equations can be edited in Word. It pays off when an answer is longer than a page, or when you want several answers in one file.</p>
+<p>The converter at the top of this page takes a share link or the copied text and returns a .docx file. <a href="/chatgpt-to-word">What each part becomes in Word</a> is on its own page. Headings use Word’s styles, tables are tables, and equations can be edited in Word. It pays off when an answer is longer than a page, or when you want several answers in one file.</p>
+<figure><img src="/assets/site/previews/chatgpt-answer-in-word-document.webp" srcset="/assets/site/previews/chatgpt-answer-in-word-document-320.webp 320w, /assets/site/previews/chatgpt-answer-in-word-document.webp 720w" sizes="(max-width: 760px) 100vw, 720px" alt="First page of a Word document made from a ChatGPT answer, with a heading, an equation, a table and code" width="720" height="1019" loading="lazy" decoding="async"><figcaption>A Word file from Exportly, opened in LibreOffice</figcaption></figure>
 <h2>Before you send it</h2>
 <ul>
 <li>Search for “As an AI”, “Certainly” and “Would you like me to”. Such lines are easy to miss.</li>
 <li>Check that numbered lists did not start again at 1 halfway through.</li>
 <li>Open the file on another computer if the layout matters. A missing font changes the pages.</li>
 </ul>
-</article>
 </div>
 <section class="related wrap">
   <h2>Related</h2>
@@ -98,15 +223,41 @@
     <li><a href="/guides/ai-conversations-to-reports">How to turn AI conversations into professional reports</a><span>Lead with the decision, check the figures</span></li>
   </ul>
 </section>
+</div>
 </main>
+
 <footer class="dark">
   <div class="wrap">
     <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
-    <nav aria-label="Uses"><a href="/chatgpt-to-pdf">ChatGPT to PDF</a><a href="/chatgpt-to-word">ChatGPT to Word</a><a href="/ai-to-pdf">Gemini and Claude to PDF</a><a href="/ai-study-notes">AI study notes</a><a href="/ai-document-generator">AI document generator</a><a href="/chatgpt-to-ebook">ChatGPT to ebook</a></nav>
+    <nav aria-label="Uses"><a href="/chatgpt-to-pdf">ChatGPT to PDF</a><a href="/chatgpt-to-word">ChatGPT to Word</a><a href="/ai-to-pdf">Gemini and Claude to PDF</a><a href="/ai-study-notes">AI study notes</a><a href="/ai-document-generator">AI document generator</a><a href="/ai-to-ebook">AI to ebook</a></nav>
     <nav aria-label="Product"><a href="/#styles">Styles</a><a href="/#template-gallery">Templates</a><a href="/#features">Features</a><a href="/guides">Guides</a></nav>
     <nav aria-label="About"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="/contact">Contact us</a></nav>
     <p>Exportly is independent and not affiliated with OpenAI, Anthropic or Google. ChatGPT is a trademark of OpenAI, Claude of Anthropic and Gemini of Google.</p>
   </div>
 </footer>
+
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head">
+    <h2 id="dialog-title"></h2>
+    <button type="button" class="quiet" id="dialog-close">Close preview</button>
+  </div>
+  <div class="viewer" id="dialog-viewer" tabindex="0" role="region" aria-label="Your document, page by page"></div>
+  <fieldset class="strip"><legend class="hidden">Document style</legend><div data-styles="dialog"></div></fieldset>
+</dialog>
+
+<dialog id="add-dialog" aria-labelledby="add-heading">
+  <div class="dialog-head">
+    <h2 id="add-heading">Add another conversation</h2>
+    <button type="button" class="quiet" id="add-close">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="type-dialog" aria-labelledby="type-heading">
+  <div class="dialog-head">
+    <div><h2 id="type-heading">Document type</h2><p>The type decides the order and the parts. The style decides the look. Nothing is made up: a part that is not in your conversation is left out.</p></div>
+    <button type="button" class="quiet" id="type-close">Done</button>
+  </div>
+  <fieldset><legend class="hidden">Document type</legend><div id="types"></div></fieldset>
+</dialog>
 </body>
 </html>

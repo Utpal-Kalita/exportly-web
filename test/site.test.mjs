@@ -1,7 +1,7 @@
 /* What search engines and shared links see: every page of the built site. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ORIGIN, REDIRECTS } from '../site/config.mjs';
 import { inspectImage } from '../src/images.js';
 import { pages } from '../tools/build-site.mjs';
@@ -103,6 +103,11 @@ test('other addresses lead to the right page with a permanent redirect', async (
       assert.deepEqual([response.status, response.headers.get('location')], [301, `${to}?a=1`]);
     }
   }
+});
+
+test('public/ holds no page that the build no longer writes', () => {
+  const files = [...readdirSync(new URL('../public/', import.meta.url)), ...readdirSync(new URL('../public/guides/', import.meta.url)).map((name) => `guides/${name}`)];
+  assert.deepEqual(files.filter((name) => /\.(html|md|txt)$/.test(name) && !all[name]), []);
 });
 
 test('assistants find every page as Markdown, a summary and a skill', async () => {

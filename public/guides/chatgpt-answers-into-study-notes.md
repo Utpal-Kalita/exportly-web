@@ -33,7 +33,11 @@ Recalling something from memory helps you keep it far more than reading it again
 
 ## 5. Make it a document
 
-Notes that stay in a chat get buried. You can copy them into a notebook app, or let [Exportly’s study notes](https://exportly.pages.dev/ai-study-notes) arrange the chat: it puts the topics in order, collects the bold definitions in a list of key terms, and moves the practice questions and summary to the end. It uses only words from the chat, so do the checking and cutting there or in its editor.
+Notes that stay in a chat get buried. You can copy them into a notebook app, or paste the chat into the field at the top of this page. [Exportly’s study notes](https://exportly.pages.dev/ai-study-notes) put the topics in order, collect the bold definitions in a list of key terms, and move the practice questions and summary to the end. They use only words from the chat, so do the checking and cutting there or in the editor.
+
+Picture: Study notes on photosynthesis with topics, an equation, a table and key terms
+
+One topic as study notes, from the example in Exportly
 
 ## A plan for one topic
 

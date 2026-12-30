@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { inflateRawSync, inflateSync } from 'node:zlib';
 import { PURPOSES } from '../src/document/purposes.js';
+import { GUIDES } from '../site/guides.mjs';
 import { LANDING } from '../site/landing.mjs';
 import { THEMES } from '../src/document/themes.js';
 import { exportAll } from '../tools/sample.mjs';
@@ -416,9 +417,11 @@ test('browser', options, async (t) => {
       assert.equal(await page.inputValue('[name=style-gallery]:checked'), 'aesthetic');
       await context.close();
     }),
-    t.test('every landing page has the working tool, set up for its subject', async () => {
+    t.test('every page about a use and every guide has the working tool, set up for its subject', async () => {
       const context = await browser.newContext({ reducedMotion: 'reduce', acceptDownloads: true });
-      await Promise.all(LANDING.map(async ({ path, preset }) => {
+      const inTurn = (list, work) => list.reduce((before, entry) => before.then(() => work(entry)), Promise.resolve());
+      const all = [...LANDING, ...GUIDES];
+      await Promise.all([0, 1, 2, 3].map((lane) => inTurn(all.filter((_, i) => i % 4 === lane), async ({ path, preset }) => {
         const page = await newPage(context);
         const problems = [];
         page.on('pageerror', (err) => problems.push(String(err)));
@@ -429,6 +432,7 @@ test('browser', options, async (t) => {
         assert.deepEqual(heavy, [], `${path}: the heavy part waits`);
         await page.click('#sample');
         await page.waitForSelector('.workspace:not([hidden])');
+        if (path.startsWith('/guides/')) assert.ok(await page.isHidden('#opening'), `${path}: the article makes room for the document`);
         assert.equal(await page.inputValue('[name=style-work]:checked'), preset.style);
         assert.equal(await page.inputValue('[name=type]:checked'), preset.purpose || 'original');
         await page.click('#export');
@@ -439,7 +443,7 @@ test('browser', options, async (t) => {
         await page.waitForSelector('#about:visible');
         assert.deepEqual(problems, [], path);
         await page.close();
-      }));
+      })));
       await context.close();
     }),
     t.test('the sample on the home page follows the style and shows its other pages when read', async () => {

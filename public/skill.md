@@ -36,7 +36,7 @@ Pick the page that fits the purpose. Each accepts `#link=`:
 - https://exportly.pages.dev/ai-to-pdf: Gemini and Claude to PDF. Every assistant, alone or together.
 - https://exportly.pages.dev/ai-study-notes: AI study notes. Key terms, topics and a revision summary.
 - https://exportly.pages.dev/ai-document-generator: AI document generator. Reports, proposals, papers and guides.
-- https://exportly.pages.dev/chatgpt-to-ebook: ChatGPT to ebook. A cover, contents and chapters.
+- https://exportly.pages.dev/ai-to-ebook: AI to ebook. A cover, contents and chapters.
 
 ## If you control a browser
 

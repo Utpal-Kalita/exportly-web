@@ -37,7 +37,11 @@ Before you put customer data or internal figures into an assistant, ask what you
 
 ## 6. Lay it out
 
-A report needs a title, page numbers, headings that can be scanned and tables that do not break. In Word, use heading styles and one font. Or import the chat into [Exportly’s document generator](https://exportly.pages.dev/ai-document-generator): with the type Business report it puts the summary first, sorts the parts by their headings and tells you which are missing. Export Word if colleagues will edit it, and PDF if it is final.
+A report needs a title, page numbers, headings that can be scanned and tables that do not break. In Word, use heading styles and one font. Or paste the chat at the top of this page. [Exportly’s document generator](https://exportly.pages.dev/ai-document-generator) starts with the type Business report: it puts the summary first, sorts the parts by their headings and tells you which are missing. Export Word if colleagues will edit it, and PDF if it is final.
+
+Picture: Quarterly report with an executive summary, background, a table of findings and recommendations
+
+A business report, from the example in Exportly
 
 ## The last look
 

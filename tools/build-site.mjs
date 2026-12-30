@@ -135,29 +135,29 @@ const related = (paths) => `
 </section>`;
 
 /* A page with the tool on it. */
-function toolPage({ path, heading, lede, pictures, preset = {}, about, home = false, ...meta }) {
+function toolPage({ path, heading, lede, pictures = [], preset = {}, about, home = false, opening = '', className = '', intro, ...meta }) {
   const attributes = Object.entries(preset).map(([key, value]) => ` data-${key}="${value}"`).join('');
   return `<!doctype html>
 <html lang="en" data-plan="free">
 ${head({ path, tool: true, ...meta })}
-<body${attributes}>
+<body${className}${attributes}>
 <a class="skip" href="#tool">Skip to the export tool</a>
 ${header(home)}
 
-<main>
+<main>${opening}
 <div class="dark">
 <div id="tool" class="hero wrap" data-step="import">
   <div class="intro">
-    <h1>${heading}</h1>
-    <p class="lede">${lede}</p>
+    ${intro || `<h1>${heading}</h1>
+    <p class="lede">${lede}</p>`}
   </div>
 
 ${site('import.html')}
 
-  <div class="fan${pictures.length === 1 ? ' one' : ''}" aria-hidden="true">
+${pictures.length ? `  <div class="fan${pictures.length === 1 ? ' one' : ''}" aria-hidden="true">
 ${pictures.map((name) => `    ${img(`${name}.webp`, '', '(max-width: 1020px) 46vw, 480px', 'first')}`).join('\n')}
   </div>
-
+` : ''}
 ${site('workspace.html')}
 </div>
 </div>
@@ -194,18 +194,27 @@ ${footer(false)}
 const day = (date) => new Date(`${date}T12:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
 const slug = (path) => path.split('/').pop();
 
+/* A guide: the answer, then the converter, then the rest. An import puts the document in place of the article. */
 function guidePage(guide) {
-  const { path, heading, description, updated, body } = guide;
-  return textPage({
-    ...guide, type: 'article', social: slug(path), className: 'article', after: related(guide.related),
+  const { path, heading, description, updated, preset, tool: [title, text] } = guide;
+  const cut = guide.body.indexOf('</p>') + 4; // the first paragraph is the short answer
+  return toolPage({
+    ...guide, type: 'article', social: slug(path), className: ' class="guide"',
     structured: data(
       { '@type': 'Article', headline: heading, description, datePublished: guide.published || updated, dateModified: updated, inLanguage: 'en', image: `${ORIGIN}/assets/site/social/${slug(path)}.jpg`, mainEntityOfPage: ORIGIN + path, author: { '@id': ORGANIZATION['@id'] }, publisher: { '@id': ORGANIZATION['@id'] } },
       crumbs(['Exportly', '/'], ['Guides', '/guides'], [heading, path]), ORGANIZATION),
-    main: `<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Exportly</a> / <a href="/guides">Guides</a></nav>
-<article>
+    opening: `
+<div id="opening" class="wrap article">
+<nav class="crumbs" aria-label="Breadcrumb"><a href="/">Exportly</a> / <a href="/guides">Guides</a></nav>
 <h1>${heading}</h1>
-<p class="date">Updated <time datetime="${updated}">${day(updated)}</time></p>${body}
-</article>`
+<p class="date">Updated <time datetime="${updated}">${day(updated)}</time></p>${guide.body.slice(0, cut)}
+</div>
+`,
+    intro: `<h2>${title}</h2>
+    <p>${text}</p>`,
+    about: `
+<div class="wrap article">${guide.body.slice(cut)}
+</div>${related(guide.related)}`
   });
 }
 
@@ -215,7 +224,8 @@ function markdown(page) {
   const [, about] = page.match(/<div id="about">([\s\S]*)<\/div>\s*<\/main>/) || [];
   const [, h1] = page.match(/<h1>([\s\S]*?)<\/h1>/);
   const [, address] = page.match(/<link rel="canonical" href="([^"]+)">/);
-  const main = about ? `<h1>${h1}</h1><p>${lede}</p>${about.replace(/<fieldset[\s\S]*?<\/fieldset>/g, '')}` : page.match(/<main id="text">([\s\S]*)<\/main>/)[1].replace(/<nav class="crumbs"[\s\S]*?<\/nav>/, '');
+  const [, opening] = page.match(/<div id="opening"[^>]*>([\s\S]*?)<\/div>/) || [];
+  const main = about ? `${opening ? opening.replace(/<nav[\s\S]*?<\/nav>/, '') : `<h1>${h1}</h1><p>${lede}</p>`}${about.replace(/<fieldset[\s\S]*?<\/fieldset>/g, '')}` : page.match(/<main id="text">([\s\S]*)<\/main>/)[1].replace(/<nav class="crumbs"[\s\S]*?<\/nav>/, '');
   return `${toMarkdown(main)}\nThis page: ${address}\n`;
 }
 

@@ -37,7 +37,11 @@ Raw code such as `\frac{a}{b}` is LaTeX. Word can read it: [see the steps](https
 
 ## Or start with a Word file
 
-[Exportly’s ChatGPT to Word page](https://exportly.pages.dev/chatgpt-to-word) takes a share link or the copied text and returns a .docx file. Headings use Word’s styles, tables are tables, and equations can be edited in Word. It pays off when an answer is longer than a page, or when you want several answers in one file.
+The converter at the top of this page takes a share link or the copied text and returns a .docx file. [What each part becomes in Word](https://exportly.pages.dev/chatgpt-to-word) is on its own page. Headings use Word’s styles, tables are tables, and equations can be edited in Word. It pays off when an answer is longer than a page, or when you want several answers in one file.
+
+Picture: First page of a Word document made from a ChatGPT answer, with a heading, an equation, a table and code
+
+A Word file from Exportly, opened in LibreOffice
 
 ## Before you send it
 

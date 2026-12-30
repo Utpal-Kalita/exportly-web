@@ -24,7 +24,7 @@ https://exportly.pages.dev/#link=https%3A%2F%2Fchatgpt.com%2Fshare%2FSHARE-ID
 
 The page opens with the link filled in. The person checks it and chooses "Import conversation". The part after `#` is not sent to the server when the page loads.
 
-The same works on every page listed under Tools. Each starts with the settings for its purpose.
+The same works on every page listed under Tools and Guides. Each starts with the settings for its purpose.
 
 ## Tools
 
@@ -34,7 +34,7 @@ The same works on every page listed under Tools. Each starts with the settings f
 - [Gemini and Claude to PDF](https://exportly.pages.dev/ai-to-pdf.md): Save conversations from Gemini, Claude, ChatGPT and other AI assistants as a PDF. See what works for each one, and combine several in one document.
 - [AI study notes](https://exportly.pages.dev/ai-study-notes.md): Turn ChatGPT, Gemini or Claude answers into study notes with topics, key terms and a revision summary, or into a cheat sheet. Free PDF or Word file.
 - [AI document generator](https://exportly.pages.dev/ai-document-generator.md): Turn what ChatGPT, Gemini or Claude wrote into a finished report, proposal, research paper, guide or meeting notes. Edit it, then export PDF or Word.
-- [ChatGPT to ebook](https://exportly.pages.dev/chatgpt-to-ebook.md): Turn ChatGPT conversations into an ebook with a cover, a contents page and chapters. Edit and reorder it, then download a PDF or Word file for free.
+- [AI to ebook](https://exportly.pages.dev/ai-to-ebook.md): Turn answers from ChatGPT, Gemini or Claude into an ebook with a cover, contents and chapters. Edit it, then download a PDF or Word file for free.
 
 ## Guides
 

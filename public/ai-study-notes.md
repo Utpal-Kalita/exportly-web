@@ -65,7 +65,7 @@ Export them as Markdown. Both can import it.
 ## Related
 
 - [ChatGPT to PDF](https://exportly.pages.dev/chatgpt-to-pdf): A PDF with real pages from a share link
-- [ChatGPT to ebook](https://exportly.pages.dev/chatgpt-to-ebook): A cover, contents and chapters
+- [AI to ebook](https://exportly.pages.dev/ai-to-ebook): A cover, contents and chapters
 - [How to turn ChatGPT answers into study notes](https://exportly.pages.dev/guides/chatgpt-answers-into-study-notes): A method you can revise from
 - [How to export mathematical equations from ChatGPT](https://exportly.pages.dev/guides/export-equations-from-chatgpt): LaTeX into Word, Google Docs and PDF
 

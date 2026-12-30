@@ -107,7 +107,7 @@ Until then, or when Resend fails, the form offers an email with the text filled 
 
 ## Search engines
 
-A page for a use belongs in `site/landing.mjs`, a guide in `site/guides.mjs`. The build adds titles, canonical addresses, previews for shared links, structured data, the sitemap and links between pages; the tests check them. After adding one, run `node tools/build-pictures.mjs` for its preview picture. When the text of a guide changes, change its `updated` date too.
+A page for a use belongs in `site/landing.mjs`, a guide in `site/guides.mjs`. Both have the converter on the page, started with `preset`. The build adds titles, canonical addresses, previews for shared links, structured data, the sitemap and links between pages; the tests check them. After adding one, run `node tools/build-pictures.mjs` for its preview picture. When the text of a guide changes, change its `updated` date too.
 
 Only write a page that answers something the others do not. A synonym gets a redirect in `site/config.mjs` (`/chatgpt-to-docx`), not a page of its own: Google treats near-identical pages for similar searches as spam.
 

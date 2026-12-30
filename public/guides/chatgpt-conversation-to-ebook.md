@@ -41,7 +41,11 @@ Put the chapters together and read them in order. Look for these:
 | Word | An editor, a proofreader, or a shop that takes manuscripts. |
 | EPUB | Ebook readers. The text adapts to the screen. |
 
-[Exportly](https://exportly.pages.dev/chatgpt-to-ebook) makes the PDF and the Word file: it combines several chats, starts each chapter on a new page and adds a cover and contents. It does not make EPUB. For that, convert the Word file with a program such as Calibre, and check the result on a reader.
+[Exportly](https://exportly.pages.dev/ai-to-ebook) makes the PDF and the Word file: it combines several chats, starts each chapter on a new page and adds a cover and contents. It does not make EPUB. For that, convert the Word file with a program such as Calibre, and check the result on a reader.
+
+Picture: First page of an ebook chapter with two sections, in the Ebook style
+
+A chapter page in the Ebook style
 
 ## 6. Check the rules
 
@@ -49,7 +53,7 @@ Read the terms of your assistant on what you may do with its text. In some count
 
 ## Related
 
-- [ChatGPT to ebook](https://exportly.pages.dev/chatgpt-to-ebook): A cover, contents and chapters
+- [AI to ebook](https://exportly.pages.dev/ai-to-ebook): A cover, contents and chapters
 - [How to turn AI conversations into professional reports](https://exportly.pages.dev/guides/ai-conversations-to-reports): Lead with the decision, check the figures
 - [AI document generator](https://exportly.pages.dev/ai-document-generator): Reports, proposals, papers and guides
 
