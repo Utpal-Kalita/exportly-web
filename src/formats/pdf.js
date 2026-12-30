@@ -14,6 +14,8 @@ async function deflate(data) {
   return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
 }
 
+const NO_FONTS = 'A document font could not be loaded. Check your connection, turn off content blockers for this site, and reload the page.';
+
 /* Font files stay in memory, so that an export needs no connection. */
 const files = new Map();
 function loadFont(url) {
@@ -42,8 +44,10 @@ class Fonts {
     this.used = new Map();
     this.stacks = new Map();
     for (const sheet of doc.styleSheets) {
-      for (const rule of sheet.cssRules) {
-        if (rule.constructor.name !== 'CSSFontFaceRule') continue;
+      let rules;
+      try { rules = sheet.cssRules; } catch (err) { throw new Error(NO_FONTS); } // it did not load
+      for (const rule of rules) {
+        if (rule.type !== 5) continue; // @font-face
         const { style } = rule;
         const ranges = style.getPropertyValue('unicode-range');
         this.faces.push({
@@ -116,6 +120,7 @@ export async function renderPdf(model, { doc, pages, headings }, onProgress = ()
   const fonts = new Fonts(doc);
   const images = new Map();
   const missing = new Set();
+  let written = 0; // characters
 
   const drawText = async (item, ops, x, y, used) => { // x, y: top left of the word, in points
     const { font } = item;
@@ -130,8 +135,9 @@ export async function renderPdf(model, { doc, pages, headings }, onProgress = ()
     for (let i = 0; i < runs.length; i++) {
       const run = runs[i];
       const chars = [...run.text];
-      if (!run.file) chars.forEach((ch) => missing.add(ch));
+      if (!run.file) { chars.forEach((ch) => missing.add(ch)); }
       else {
+        written += chars.length;
         const glyphs = chars.map((ch) => hex4(fonts.glyph(run.file, ch.codePointAt(0)))).join('');
         const { name } = fonts.used.get(run.file);
         used.fonts.add(name);
@@ -213,7 +219,7 @@ export async function renderPdf(model, { doc, pages, headings }, onProgress = ()
       const y = page.height - top;
       const low = page.height - bottom;
       const h = bottom - top;
-      if (item.type === 'link') links.push({ url: item.url, box: [x, low, x + width, y] });
+      if (item.type === 'link') links.push({ url: item.url, entry: item.entry, box: [x, low, x + width, y] });
       else if (item.type === 'box') {
         ops.push(`${item.colour.map(n).join(' ')} ${item.dashed ? 'RG' : 'rg'}`);
         if (item.dashed) {
@@ -243,14 +249,15 @@ export async function renderPdf(model, { doc, pages, headings }, onProgress = ()
   const pageIds = [];
   for (const { ops, links, used } of drawn) {
     const content = file.add('/Filter /FlateDecode', await deflate(ops.join('\n')));
-    const annotations = links.map(({ url, box }) => file.add(`<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${box.map(n).join(' ')}] /A << /S /URI /URI (${encodeURI(decodeSafe(url)).replace(/[()\\]/g, '\\$&')}) >> >>`));
+    const annotations = links.map(({ url, entry, box }) => file.add(entry !== undefined ? `<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${box.map(n).join(' ')}] /Dest /entry${entry} >>` : `<< /Type /Annot /Subtype /Link /Border [0 0 0] /Rect [${box.map(n).join(' ')}] /A << /S /URI /URI (${encodeURI(decodeSafe(url)).replace(/[()\\]/g, '\\$&')}) >> >>`));
     pageIds.push(file.add(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${page.width} ${page.height}] /Resources << /Font << ${[...used.fonts].map((name) => `/${name} ${fontIds[name]} 0 R`).join(' ')} >> ` +
       `/XObject << ${[...used.images].map((name) => `/${name} ${file.pictures[name]} 0 R`).join(' ')} >> >> /Contents ${content} 0 R${annotations.length ? ` /Annots [${annotations.map((id) => `${id} 0 R`).join(' ')}]` : ''} >>`));
   }
   const outline = file.outline(headings.map((heading) => ({ ...heading, page: pageIds[heading.page], y: page.height - heading.top + 6 })));
   const stamp = `D:${model.exportedAt.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`;
-  const info = file.add(`<< /Title ${string(model.title)} /Subject ${string(`${model.source}, exported ${formatDate(model.exportedAt)}`)} /Creator (Exportly) /Producer (Exportly) /CreationDate (${stamp}) >>`);
-  const bytes = file.finish({ pages: pageIds, outline, info, language: model.language || 'en' });
+  const info = file.add(`<< /Title ${string(model.title)} /Subject ${string(`${model.options.source ? `${model.source}, exported` : 'Exported'} ${formatDate(model.exportedAt)}`)} /Creator (Exportly) /Producer (Exportly) /CreationDate (${stamp}) >>`);
+  const bytes = file.finish({ pages: pageIds, outline, info, entries: headings.filter(({ entry }) => entry !== null).map((heading) => `/entry${heading.entry} [${pageIds[heading.page]} 0 R /XYZ 0 ${n(page.height - heading.top + 6)} 0]`), language: model.language || 'en' });
+  if (missing.size && !written) throw new Error(NO_FONTS); // better no file than an empty-looking one
   return { blob: new Blob(bytes, { type: 'application/pdf' }), pages: pages.length, missing: [...missing] };
 }
 
@@ -369,8 +376,8 @@ class PdfFile {
     return root.id;
   }
 
-  finish({ pages, outline, info, language }) {
-    this.objects.set(1, [`<< /Type /Catalog /Pages 2 0 R /Lang (${language}) /ViewerPreferences << /DisplayDocTitle true >>${outline ? ` /Outlines ${outline} 0 R` : ''} >>\n`]);
+  finish({ pages, outline, info, language, entries = [] }) {
+    this.objects.set(1, [`<< /Type /Catalog /Pages 2 0 R /Lang (${language}) /ViewerPreferences << /DisplayDocTitle true >>${outline ? ` /Outlines ${outline} 0 R` : ''}${entries.length ? ` /Dests << ${entries.join(' ')} >>` : ''} >>\n`]);
     this.objects.set(2, [`<< /Type /Pages /Count ${pages.length} /Kids [${pages.map((id) => `${id} 0 R`).join(' ')}] >>\n`]);
     const parts = [];
     let size = 0;

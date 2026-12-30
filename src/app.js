@@ -1,12 +1,17 @@
-/* The page: import a conversation, choose title, style and format, export, download. */
+/* The page: import a conversation, choose type, style and format, edit if wanted, export, download. */
+import { draftMessages, originalDraft } from './document/draft.js';
 import { buildModel, count, imageSources } from './document/model.js';
+import { PURPOSES, arrange } from './document/purposes.js';
+import { DEFAULTS, FONTS, PAPER, applySettings, pageOptions } from './document/settings.js';
 import { THEMES } from './document/themes.js';
+import { Editor } from './editor.js';
 import { FORMATS } from './formats/index.js';
-import { layOut } from './formats/pages.js';
+import { layOut, paintPage } from './formats/pages.js';
 import { loadImages } from './load-images.js';
 import { isPro } from './plan.js';
 import { parsePasted } from './pasted.js';
 import { SAMPLE } from './sample.js';
+import { TEMPLATES, templateDraft } from './templates.js';
 import { Viewer } from './viewer.js';
 
 const $ = (id) => document.getElementById(id);
@@ -21,6 +26,10 @@ const state = {
   theme: THEMES.professional,
   format: FORMATS[0],
   attribution: true, // only Pro can turn it off
+  purpose: null, // a document type; null keeps the conversation as it was
+  settings: { ...DEFAULTS },
+  title: null, // the visitor's own title, if they changed it
+  drafts: new Map(), // document type -> { draft, first, past }, so that switching types keeps edits
   conversation: null, // { title, source, messages, notices, images, exportedAt }
   importing: 0, // only the latest import may show its result
   file: null
@@ -30,8 +39,9 @@ const state = {
 
 /* Lays a conversation out in the current style and shows it; a newer request replaces an older one. */
 class Preview {
-  constructor(getConversation, viewers) {
-    this.getConversation = getConversation;
+  constructor(getDocument, viewers, shown = () => {}) {
+    this.getDocument = getDocument;
+    this.shown = shown;
     this.viewers = viewers;
     this.turn = 0;
   }
@@ -40,21 +50,58 @@ class Preview {
     const turn = ++this.turn;
     this.viewers.forEach(({ element }) => element.toggleAttribute('data-busy', true));
     this.ready = (async () => {
-      const model = buildModel({ ...this.getConversation(), theme: state.theme });
+      const model = buildModel(await this.getDocument());
       const laid = await layOut(model);
       if (turn !== this.turn) { laid.dispose(); return this.ready; }
       const old = this.current;
       this.current = { model, laid };
       this.viewers.forEach((viewer) => { viewer.show(model, laid); viewer.element.removeAttribute('data-busy'); });
       if (old) old.laid.dispose();
+      this.shown(model, laid);
       return this.current;
     })();
     return this.ready;
   }
 }
 
-const sample = new Preview(() => ({ ...SAMPLE, exportedAt: new Date() }), [new Viewer($('sample-viewer'))]);
-const work = new Preview(() => ({ ...state.conversation, attribution: state.attribution || !isPro() }), [new Viewer($('work-viewer')), new Viewer($('dialog-viewer'))]);
+const sample = new Preview(() => ({ ...SAMPLE, exportedAt: new Date(), theme: state.theme }), [new Viewer($('sample-viewer'))]);
+const work = new Preview(() => workDocument(), [new Viewer($('work-viewer')), new Viewer($('dialog-viewer'))], (model, laid) => { if (state.conversation) describe(model, laid); });
+
+/* The draft for the current document type, made when it is first needed. */
+function current() {
+  const key = state.purpose ? state.purpose.id : 'original';
+  if (!state.drafts.has(key)) {
+    const draft = state.purpose ? arrange(state.conversation, state.purpose) : originalDraft(state.conversation);
+    state.drafts.set(key, { draft, first: draft, past: [] });
+  }
+  return state.drafts.get(key);
+}
+const title = () => state.title || current().draft.title;
+
+/* Everything buildModel needs for the visitor's document. `cut` shortens it for a thumbnail. */
+async function workDocument({ theme = state.theme, cut = Infinity } = {}) {
+  const { conversation, settings, purpose } = state;
+  if (!conversation) throw new Error('There is no conversation.');
+  const { draft, first } = current();
+  const untouched = !purpose && draft === first && settings.images; // then the messages are used as they came
+  let messages = untouched ? conversation.messages : draftMessages(draft, settings);
+  if (messages.reduce((sum, message) => sum + message.text.length, 0) > cut) {
+    let left = cut;
+    messages = messages.map((message) => {
+      const text = message.text.length > left ? message.text.slice(0, message.text.lastIndexOf('\n\n', left)) : message.text;
+      left = Math.max(0, left - message.text.length);
+      return { ...message, text };
+    }).filter((message) => message.text.trim());
+  }
+  const details = {
+    ...conversation, title: title(), messages, kind: draft.kind, theme: applySettings(theme, settings, purpose),
+    options: pageOptions(settings, purpose), attribution: state.attribution || !isPro()
+  };
+  const added = draft === first ? [] : imageSources(buildModel(details)).filter((src) => !conversation.images.has(src)); // typed in the editor
+  if (added.length) for (const [src, image] of await loadImages(added)) conversation.images.set(src, image);
+  return details;
+}
+
 let sampleSeen = false;
 
 new IntersectionObserver((entries, observer) => {
@@ -89,6 +136,137 @@ function setTheme(theme) {
   if (state.conversation) { work.refresh(); prepare(); }
 }
 
+/* ---- document type ---- */
+
+const ORIGINAL = { id: 'original', name: 'Original conversation', use: 'Everything as it was, question by question' };
+const pictureOf = (id) => (id === 'original' ? '/assets/site/styles/professional.webp' : `/assets/site/templates/${TEMPLATES.find((template) => template.purpose === id).id}.webp`);
+$('types').append(...[ORIGINAL, ...Object.values(PURPOSES)].map(({ id, name, use }) => make('label', { className: 'type' },
+  make('input', { type: 'radio', name: 'type', value: id, onchange: () => setPurpose(PURPOSES[id] || null) }),
+  make('span', { className: 'page' }, make('img', { src: pictureOf(id), alt: '', loading: 'lazy', width: 720, height: 1018 })),
+  make('span', { className: 'text' }, make('strong', { textContent: name }), make('span', { textContent: use })))));
+
+function setPurpose(purpose) {
+  const changed = purpose !== state.purpose;
+  state.purpose = purpose;
+  const { id, name, use } = purpose || ORIGINAL;
+  for (const input of document.querySelectorAll('[name=type]')) input.checked = input.value === id;
+  $('type-name').textContent = name;
+  $('type-use').textContent = use;
+  $('type-picture').src = pictureOf(id);
+  showSettings();
+  if (changed && state.conversation) changeDocument();
+}
+$('type-open').onclick = () => $('type-dialog').showModal();
+$('type-close').onclick = () => $('type-dialog').close();
+
+/* After anything that makes another document of the same conversation. */
+function changeDocument() {
+  outdated();
+  $('title').value = $('edit-title').value = title();
+  if (editing()) editor.show(current().draft.sections);
+  work.refresh().then(prepare);
+  drawThumbnails();
+}
+
+/* What the page says about the document: its title, size, and what the document type did. */
+function describe(model, laid) {
+  const { draft, first, past } = current();
+  for (const id of ['title', 'edit-title']) if (document.activeElement !== $(id)) $(id).value = title();
+  $('work-title').textContent = title();
+  if (model) {
+    const words = model.messages.reduce((sum, message) => sum + message.text.split(/\s+/).filter(Boolean).length, 0);
+    $('work-meta').textContent = `${count(state.conversation.messages.length, 'message')}, ${words.toLocaleString('en')} words, ${count(laid.pages.length, 'page')}`;
+  }
+  const notices = [...(model ? model.notices : state.conversation.notices), ...draft.notices];
+  if (draft.missing.length) notices.push(`Not found in the conversation, so not in the document: ${draft.missing.map((name) => name.toLowerCase()).join(', ')}.`);
+  $('notices').replaceChildren(...notices.map((notice) => make('li', { textContent: notice })));
+  $('notices').hidden = !notices.length;
+  $('undo').disabled = !past.length;
+  $('revert').disabled = draft === first;
+}
+
+/* ---- settings ---- */
+
+const SELECTS = {
+  paper: [['style', 'Set by the style'], ...Object.entries(PAPER).map(([id, [name]]) => [id, name])],
+  font: [['style', 'Set by the style'], ...FONTS.map(({ id, name }) => [id, name])]
+};
+for (const [key, choices] of Object.entries(SELECTS)) {
+  $(`set-${key}`).append(...choices.map(([value, textContent]) => make('option', { value, textContent })));
+  $(`set-${key}`).onchange = (event) => setSetting(key, event.target.value);
+}
+for (const input of document.querySelectorAll('[data-setting]')) input.onchange = () => setSetting(input.dataset.setting, input.checked);
+$('set-landscape').onchange = (event) => setSetting('landscape', event.target.value === 'landscape');
+$('settings-reset').onclick = () => { state.settings = { ...DEFAULTS }; showSettings(); if (state.conversation) changeDocument(); };
+
+function setSetting(key, value) {
+  state.settings = { ...state.settings, [key]: value };
+  showSettings();
+  if (state.conversation) changeDocument();
+}
+
+function showSettings() {
+  const { settings } = state;
+  const options = { ...settings, ...pageOptions(settings, state.purpose) };
+  for (const key of ['paper', 'font']) $(`set-${key}`).value = settings[key];
+  $('set-landscape').value = settings.landscape ? 'landscape' : 'portrait';
+  for (const input of document.querySelectorAll('[data-setting]')) input.checked = options[input.dataset.setting];
+  document.querySelector('[data-setting=pageNumbers]').disabled = !settings.running;
+  $('settings-reset').hidden = Object.keys(DEFAULTS).every((key) => settings[key] === DEFAULTS[key]);
+}
+
+/* ---- the visitor's own first page in every style ---- */
+
+let drawing = 0;
+async function drawThumbnails() {
+  const id = ++drawing;
+  for (const theme of Object.values(THEMES)) {
+    await new Promise((resolve) => { setTimeout(resolve, 120); }); // the main preview goes first
+    if (id !== drawing || !state.conversation) return;
+    try {
+      const model = buildModel(await workDocument({ theme, cut: 12000 }));
+      const laid = await layOut(model);
+      const canvas = document.createElement('canvas');
+      await paintPage(canvas, model, laid, 0, 320);
+      laid.dispose();
+      if (id !== drawing) return;
+      const image = document.querySelector(`[data-styles=work] input[value=${theme.id}] ~ .page img`);
+      image.src = canvas.toDataURL('image/webp', 0.9);
+    } catch (err) { console.warn(err); } // the sample's picture stays
+  }
+}
+
+/* ---- editing ---- */
+
+const editor = new Editor($('editor'), (sections, key) => {
+  const entry = current();
+  const now = Date.now();
+  if (!key || key !== entry.key || now - entry.at > 2000) entry.past = [...entry.past.slice(-99), entry.draft];
+  Object.assign(entry, { key, at: now, draft: { ...entry.draft, sections } });
+  outdated();
+  $('undo').disabled = false;
+  clearTimeout(typing);
+  typing = setTimeout(() => { typing = null; work.refresh(); }, 350);
+});
+const editing = () => document.querySelector('.workspace').hasAttribute('data-editing');
+
+function setEditing(on) {
+  document.querySelector('.workspace').toggleAttribute('data-editing', on);
+  $('edit').textContent = on ? 'Done editing' : 'Edit document';
+  $('edit').classList.toggle('primary', on);
+  $('edit').classList.toggle('quiet', !on);
+  if (on) { editor.show(current().draft.sections); $('editor').focus({ preventScroll: true }); } else if (state.conversation) { prepare(); drawThumbnails(); }
+}
+$('edit').onclick = () => setEditing(!editing());
+const restore = (draft, past) => {
+  Object.assign(current(), { draft, past, key: null });
+  changeDocument();
+};
+$('undo').onclick = () => { const { past } = current(); restore(past[past.length - 1], past.slice(0, -1)); };
+$('revert').onclick = () => { const { draft, first, past } = current(); restore(first, [...past, draft]); };
+addEventListener('beforeunload', (event) => { if ([...state.drafts.values()].some(({ draft, first }) => draft !== first)) event.preventDefault(); });
+
+
 /* Scrolls a sideways row, not the page, to the selected style. */
 function reveal(label) {
   const row = label.parentElement;
@@ -115,7 +293,7 @@ $('attribution').onchange = (event) => {
 
 /* The exported file no longer matches the choices: offer the export again. */
 function outdated() {
-  if (state.file) URL.revokeObjectURL(state.file);
+  if (state.file) setTimeout(URL.revokeObjectURL, 60000, state.file); // a slow device may still be saving it
   state.file = null;
   exporting++;
   showOutput('export');
@@ -185,7 +363,8 @@ async function readLink(url) {
   return data;
 }
 
-async function importFrom(read) {
+/* `start` opens a document type and style along with the conversation, as templates do. */
+async function importFrom(read, start = {}) {
   const id = ++state.importing;
   const busy = (on) => {
     document.body.setAttribute('aria-busy', String(on));
@@ -206,21 +385,19 @@ async function importFrom(read) {
     const images = await loadImages(sources);
     if (id !== state.importing) return;
     releaseImages();
-    state.conversation = { ...details, images };
+    Object.assign(state, { conversation: { ...details, images }, title: null, drafts: new Map() });
+    if (start.draft) state.drafts.set(start.purpose.id, { draft: start.draft, first: start.draft, past: [] });
+    if (start.theme) setTheme(start.theme);
+    if ('purpose' in start) setPurpose(start.purpose);
     setStatus('Setting the pages…');
-    const { model, laid } = await work.refresh();
+    await work.refresh();
     if (id !== state.importing) return;
-    const words = conversation.messages.reduce((sum, message) => sum + message.text.split(/\s+/).filter(Boolean).length, 0);
-    $('title').value = conversation.title;
-    $('work-title').textContent = conversation.title;
-    $('work-meta').textContent = `${count(conversation.messages.length, 'message')}, ${words.toLocaleString('en')} words, ${count(laid.pages.length, 'page')}`;
-    $('notices').replaceChildren(...model.notices.map((notice) => make('li', { textContent: notice })));
-    $('notices').hidden = !model.notices.length;
     outdated();
     setStatus('');
     await goTo('configure');
     $('work-title').focus({ preventScroll: true });
     prepare();
+    drawThumbnails();
   } catch (err) {
     if (id !== state.importing) return;
     setStatus(err.message || 'Something went wrong.', 'error');
@@ -260,12 +437,16 @@ $('link-form').onsubmit = (event) => {
   }
 };
 $('sample').onclick = () => importFrom(async () => SAMPLE);
+
 $('paste-instead').onclick = () => setMode('text', true);
 $('restart').onclick = async () => {
   $('url').value = '';
   $('text').value = '';
   releaseImages();
-  state.conversation = null;
+  clearTimeout(typing);
+  typing = null;
+  setEditing(false);
+  Object.assign(state, { conversation: null, title: null, drafts: new Map() });
   outdated();
   await goTo('import');
   setMode('link', true);
@@ -274,10 +455,11 @@ $('restart').onclick = async () => {
 /* ---- title ---- */
 
 let typing;
-$('title').oninput = () => {
-  const title = $('title').value.trim() || 'Untitled conversation';
-  state.conversation = { ...state.conversation, title };
-  $('work-title').textContent = title;
+$('title').oninput = $('edit-title').oninput = (event) => {
+  const { value } = event.target;
+  for (const id of ['title', 'edit-title']) if ($(id) !== event.target) $(id).value = value;
+  state.title = value.trim() || 'Untitled document';
+  $('work-title').textContent = state.title;
   outdated();
   clearTimeout(typing);
   typing = setTimeout(() => { typing = null; work.refresh(); }, 350);
@@ -287,7 +469,7 @@ $('title').oninput = () => {
 
 for (const button of document.querySelectorAll('[data-preview]')) {
   button.onclick = () => {
-    $('dialog-title').textContent = state.conversation.title;
+    $('dialog-title').textContent = title();
     $('dialog').showModal();
     reveal(document.querySelector('[data-styles=dialog] :checked').parentElement);
   };
@@ -359,5 +541,6 @@ $('export').onclick = async () => {
 };
 
 setTheme(state.theme);
+setPurpose(null);
 setFormat(state.format);
 for (const button of document.querySelectorAll('[data-needs-import]')) button.hidden = true;

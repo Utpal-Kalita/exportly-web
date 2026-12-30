@@ -2,7 +2,7 @@
 import { highlight, languageName } from '../document/code.js';
 import { safeHref } from '../document/inline.js';
 import { readMath } from '../document/math.js';
-import { blockIsRtl, formatDate, missingImageText, tableLayout } from '../document/model.js';
+import { blockIsRtl, contentsOf, formatDate, missingImageText, tableLayout } from '../document/model.js';
 import { toOmml } from '../document/omml.js';
 import { FAMILIES } from '../document/themes.js';
 import { zip } from './zip.js';
@@ -23,9 +23,10 @@ const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships
 const XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
 const PICTURES = { 'image/png': 'png', 'image/jpeg': 'jpeg', 'image/gif': 'gif' };
 
-/* loadAsset(path) -> Uint8Array, for files under assets/doc. */
-export async function renderDocx(model, loadAsset) {
-  const { theme } = model;
+/* loadAsset(path) -> Uint8Array, for files under assets/doc. `headings` are the ones laid out for
+ * the PDF: their pages fill the table of contents until Word counts its own. */
+export async function renderDocx(model, loadAsset, headings = []) {
+  const { theme, options } = model;
   const { page, size, leading, ink, soft, line, tint, syntax } = theme;
   const monoName = FAMILIES[theme.font.mono].name;
   const relations = [];
@@ -41,6 +42,7 @@ export async function renderDocx(model, loadAsset) {
   const headerId = relate('header', 'header1.xml');
   const footerId = relate('footer', 'footer1.xml');
   const firstHeaderId = relate('header', 'header2.xml');
+  const firstFooterId = relate('footer', 'footer2.xml');
 
   const run = (text, style = {}, rtl = false) => {
     const font = style.code ? `<w:rFonts w:ascii="${monoName}" w:hAnsi="${monoName}" w:cs="${monoName}"/>` : '';
@@ -84,13 +86,19 @@ export async function renderDocx(model, loadAsset) {
       `<pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r>`;
   };
 
+  const contents = options.contents ? contentsOf(model) : [];
+  const listed = new Map(contents.map(({ block }, i) => [block, i]));
+  const topLevel = new Set(model.turns.flatMap((turn) => turn.blocks));
+  const chapter = options.breaks ? Math.min(...[...topLevel].filter((block) => block.type === 'heading').map((block) => block.level)) : null;
+  const startsPage = options.cover || (contents.length > 0 && options.breaks); // the text begins on a page of its own
+  const firstBlock = model.turns[0] && model.turns[0].blocks[0];
   /* context: { left, quote, question, list } describes where a block sits */
-  const paragraph = (content, context, { style, number, rtl, keepNext, border = '', shade, right = context.question ? context.question.right : 0, centre, tight, first, close } = {}) => {
+  const paragraph = (content, context, { style, newPage, number, rtl, keepNext, border = '', shade, right = context.question ? context.question.right : 0, centre, tight, first, close } = {}) => {
     const left = context.left || 0;
     const quote = context.quote && !border ? `<w:pBdr><w:left w:val="single" w:sz="18" w:space="9" w:color="${soft}"/></w:pBdr>` : '';
     const panel = context.question && !border ? context.question.border : '';
     const fill = shade || (context.question ? context.question.fill : null);
-    const properties = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${keepNext ? '<w:keepNext/>' : ''}` +
+    const properties = `${style ? `<w:pStyle w:val="${style}"/>` : ''}${keepNext ? '<w:keepNext/>' : ''}${newPage ? '<w:pageBreakBefore/>' : ''}` +
       `${number ? `<w:numPr><w:ilvl w:val="${number.level}"/><w:numId w:val="${number.id}"/></w:numPr>` : ''}${border || quote || panel}` +
       `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${rtl ? '<w:bidi/>' : ''}` +
       `${tight || first || close ? `<w:spacing${first ? ` w:before="${tw(3)}"` : ''}${tight || close ? ` w:after="${close ? 0 : tw(3.5)}"` : ''}/>` : ''}` +
@@ -102,7 +110,11 @@ export async function renderDocx(model, loadAsset) {
   const flow = (style) => (block, context) => {
     const rtl = blockIsRtl(block.inline);
     const base = { rtl, ...(context.quote ? { colour: soft } : {}), ...(context.question && context.question.fill ? { fill: 'FFFFFF' } : {}) };
-    return paragraph(inline(block.inline, base), context, { style: style || context.style, rtl, number: context.number, tight: context.tight, first: context.first, close: context.close });
+    const entry = listed.get(block);
+    const text = inline(block.inline, base);
+    const marked = entry === undefined ? text : `<w:bookmarkStart w:id="${entry}" w:name="_Toc${1000 + entry}"/>${text}<w:bookmarkEnd w:id="${entry}"/>`;
+    const newPage = block === firstBlock ? startsPage : block.type === 'heading' && block.level === chapter && topLevel.has(block);
+    return paragraph(marked, context, { style: style || context.style, newPage, rtl, number: context.number, tight: context.tight, first: context.first, close: context.close });
   };
 
   const RENDER = {
@@ -185,24 +197,36 @@ export async function renderDocx(model, loadAsset) {
   const conversation = model.turns.some((turn) => turn.role === 'user');
   const sourceLink = safeHref(model.source);
   const source = sourceLink ? inline([{ text: model.source, href: sourceLink }]) : run(model.source.charAt(0).toUpperCase() + model.source.slice(1));
-  let body = paragraph(run(model.title), {}, { style: 'Title', rtl: model.rtl }) +
-    paragraph(run('Source', { bold: true, colour: ink }) + run(theme.centred ? '  ' : '\t') + source, {}, { style: 'Details' }) +
+  const field = (name, shown = '1') => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${name} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>${shown}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  let body = paragraph(run(model.title), {}, { style: options.cover ? 'CoverTitle' : 'Title', rtl: model.rtl }) +
+    (options.cover && model.kind ? paragraph(run(model.kind), {}, { style: 'CoverKind' }) : '') +
+    (!options.source ? '' : paragraph(run('Source', { bold: true, colour: ink }) + run(theme.centred ? '  ' : '\t') + source, {}, { style: 'Details' })) +
     paragraph(run('Exported', { bold: true, colour: ink }) + run(theme.centred ? '  ' : '\t') + run(formatDate(model.exportedAt)), {}, { style: 'DetailsLast' });
+  if (contents.length) {
+    const levels = Math.max(...contents.map(({ depth }) => depth)) + Math.min(...contents.map(({ block }) => block.level));
+    body += paragraph(run('Contents'), {}, { style: 'ContentsTitle', newPage: options.cover });
+    contents.forEach(({ block, depth }, i) => {
+      const page = headings.find((heading) => heading.entry === i);
+      const open = i ? '' : `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> TOC \\o "1-${levels}" \\h \\z \\u </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r>`;
+      const close = i === contents.length - 1 ? '<w:r><w:fldChar w:fldCharType="end"/></w:r>' : '';
+      const text = inline(block.inline.map((token) => ({ ...token, href: undefined })));
+      body += paragraph(`${open}<w:hyperlink w:anchor="_Toc${1000 + i}" w:history="1">${text}<w:r><w:tab/></w:r>${field(`PAGEREF _Toc${1000 + i} \\h`, page ? page.page + 1 : '')}</w:hyperlink>${close}`, {}, { style: `TOC${depth + 1}` });
+    });
+  }
   for (const turn of model.turns) {
     const question = turn.role === 'user' && QUESTION[theme.question];
     const context = question ? { question, left: question.left, style: 'Question' } : {};
-    if (conversation) body += paragraph(run(question ? 'You' : 'ChatGPT'), context, { style: 'Speaker', keepNext: true, right: question ? question.right : 0 });
+    if (conversation) body += paragraph(run(question ? 'You' : model.assistant), context, { style: 'Speaker', newPage: startsPage && turn === model.turns[0], keepNext: true, right: question ? question.right : 0 });
     body += blocks(turn.blocks, { ...context, first: conversation });
     if (question) body += '<w:p><w:pPr><w:pStyle w:val="AfterTable"/></w:pPr></w:p>';
   }
 
   const fonts = await embedFonts(theme, loadAsset);
   const document = `${XML}<w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="${headerId}"/><w:headerReference w:type="first" r:id="${firstHeaderId}"/>` +
-    `<w:footerReference w:type="default" r:id="${footerId}"/><w:footerReference w:type="first" r:id="${footerId}"/><w:pgSz w:w="${tw(page.width)}" w:h="${tw(page.height)}"/>` +
+    `<w:footerReference w:type="default" r:id="${footerId}"/><w:footerReference w:type="first" r:id="${options.cover ? firstFooterId : footerId}"/><w:pgSz w:w="${tw(page.width)}" w:h="${tw(page.height)}"${page.width > page.height ? ' w:orient="landscape"' : ''}/>` +
     `<w:pgMar w:top="${tw(page.top)}" w:right="${tw(page.side)}" w:bottom="${tw(page.bottom)}" w:left="${tw(page.side)}" w:header="${tw(38)}" w:footer="${tw(38)}" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>`;
-  const field = (name) => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${name} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>1</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
   const title = [...model.title].length > 80 ? [...model.title].slice(0, 79).join('') + '…' : model.title;
-  const overrides = { document: 'document.main', styles: 'styles', numbering: 'numbering', settings: 'settings', fontTable: 'fontTable', header1: 'header', header2: 'header', footer1: 'footer' };
+  const overrides = { document: 'document.main', styles: 'styles', numbering: 'numbering', settings: 'settings', fontTable: 'fontTable', header1: 'header', header2: 'header', footer1: 'footer', footer2: 'footer' };
 
   const blob = await zip([
     { name: '[Content_Types].xml', data: `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/>${['png', 'jpeg', 'gif'].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}${Object.entries(overrides).map(([part, type]) => `<Override PartName="/word/${part}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${type}+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
@@ -210,14 +234,15 @@ export async function renderDocx(model, loadAsset) {
     { name: 'docProps/core.xml', data: `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(model.title)}</dc:title><dc:creator>Exportly</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${model.exportedAt.toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
     { name: 'word/document.xml', data: document },
     { name: 'word/_rels/document.xml.rels', data: rels(relations) },
-    { name: 'word/styles.xml', data: styles(theme, model.language) },
+    { name: 'word/styles.xml', data: styles(theme, model.language, options) },
     { name: 'word/numbering.xml', data: numberingXml(theme, numbering) },
     { name: 'word/settings.xml', data: `${XML}<w:settings ${NS}><w:embedTrueTypeFonts/><w:defaultTabStop w:val="720"/><w:characterSpacingControl w:val="doNotCompress"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat><m:mathPr><m:mathFont m:val="Cambria Math"/><m:dispDef/><m:defJc m:val="centerGroup"/></m:mathPr></w:settings>` },
     { name: 'word/fontTable.xml', data: fonts.table },
     { name: 'word/_rels/fontTable.xml.rels', data: rels(fonts.relations) },
-    { name: 'word/header1.xml', data: `${XML}<w:hdr ${NS}>${paragraph(run(title), {}, { style: 'Header' })}</w:hdr>` },
+    { name: 'word/header1.xml', data: `${XML}<w:hdr ${NS}>${paragraph(options.header ? run(title) : '', {}, { style: 'Header' })}</w:hdr>` },
     { name: 'word/header2.xml', data: `${XML}<w:hdr ${NS}><w:p><w:pPr><w:pStyle w:val="Header"/></w:pPr></w:p></w:hdr>` },
-    { name: 'word/footer1.xml', data: `${XML}<w:ftr ${NS}><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>${field('PAGE')}${run(' of ')}${field('NUMPAGES')}</w:p></w:ftr>` },
+    { name: 'word/footer1.xml', data: `${XML}<w:ftr ${NS}><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr>${options.pageNumbers ? `${field('PAGE')}${run(' of ')}${field('NUMPAGES')}` : ''}</w:p></w:ftr>` },
+    { name: 'word/footer2.xml', data: `${XML}<w:ftr ${NS}><w:p><w:pPr><w:pStyle w:val="Footer"/></w:pPr></w:p></w:ftr>` },
     ...media.map((item) => ({ name: 'word/media/' + item.name, data: item.bytes })),
     ...fonts.files
   ], model.exportedAt);
@@ -236,7 +261,8 @@ function sized(xml, scale, points) {
     .replace(/<w:r><w:rPr>((?:(?!<\/w:rPr>|<w:sz ).)*?)(<w:rtl\/>)?<\/w:rPr>/g, (whole, inner, rtl) => `<w:r><w:rPr>${inner}${sz}${rtl || ''}</w:rPr>`);
 }
 
-function styles(theme, language) {
+function styles(theme, language, options) {
+  const roomy = theme.dense ? 0.6 : 1; // space around headings and paragraphs
   const { size, leading, ink, soft, line, link, accent } = theme;
   const [textName, monoName] = [FAMILIES[theme.font.text].name, FAMILIES[theme.font.mono].name];
   const font = (name) => `<w:rFonts w:ascii="${name}" w:hAnsi="${name}" w:cs="${name}"/>`;
@@ -248,14 +274,19 @@ function styles(theme, language) {
   const display = theme.font.display ? font(FAMILIES[theme.font.display].name) : '';
   const type = (points, { bold, colour, italic, track } = {}) => `${bold ? '<w:b/><w:bCs/>' : ''}${italic ? '<w:i/><w:iCs/>' : ''}${colour ? `<w:color w:val="${colour}"/>` : ''}${track ? `<w:spacing w:val="${track}"/>` : ''}<w:sz w:val="${half(points)}"/><w:szCs w:val="${half(points)}"/>`;
   const heading = (level, points, before, after, colour = accent) => style(`Heading${level}`, `heading ${level}`, {
-    next: 'Normal', p: `<w:keepNext/><w:keepLines/>${space(before, after, leading.heading)}<w:outlineLvl w:val="${level - 1}"/>`, r: display + type(points, { bold: true, colour })
+    next: 'Normal', p: `<w:keepNext/><w:keepLines/>${space(before * roomy, after * roomy, leading.heading)}<w:outlineLvl w:val="${level - 1}"/>`, r: display + type(points, { bold: true, colour })
   });
   return `${XML}<w:styles ${NS}><w:docDefaults><w:rPrDefault><w:rPr>${font(textName)}<w:color w:val="${ink}"/><w:sz w:val="${half(size.body)}"/><w:szCs w:val="${half(size.body)}"/><w:lang w:val="en-GB" w:eastAsia="${{ ja: 'ja-JP', ko: 'ko-KR' }[language] || 'zh-CN'}" w:bidi="ar-SA"/></w:rPr></w:rPrDefault>` +
-    `<w:pPrDefault><w:pPr>${space(0, 8.5, leading.body)}</w:pPr></w:pPrDefault></w:docDefaults>` +
+    `<w:pPrDefault><w:pPr>${space(0, theme.dense ? 5.5 : 8.5, leading.body)}</w:pPr></w:pPrDefault></w:docDefaults>` +
     '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/><w:qFormat/></w:style>' +
     '<w:style w:type="character" w:default="1" w:styleId="DefaultParagraphFont"><w:name w:val="Default Paragraph Font"/></w:style>' +
     `<w:style w:type="character" w:styleId="Hyperlink"><w:name w:val="Hyperlink"/><w:rPr><w:color w:val="${link}"/><w:u w:val="single"/></w:rPr></w:style>` +
     style('Title', 'Title', { next: 'Normal', p: `<w:keepNext/>${space(theme.titleSpace, 13, leading.title)}${theme.centred ? '<w:jc w:val="center"/>' : ''}`, r: display + type(size.title, { bold: true, colour: accent, track: Math.round(size.title * theme.track * 20) }) }) +
+    style('CoverTitle', 'Cover Title', { based: 'Title', next: 'Normal', p: space(theme.titleSpace + (theme.page.height - theme.page.top - theme.page.bottom) * 0.27, options.cover ? 10 : 13, leading.title), r: display + type(size.title * 1.28, { bold: true, colour: accent, track: Math.round(size.title * theme.track * 20) }) }) +
+    style('CoverKind', 'Cover Subtitle', { p: `${space(0, 24, 1.35)}${theme.centred ? '<w:jc w:val="center"/>' : ''}`, r: type(size.h2, { colour: soft }) }) +
+    style('ContentsTitle', 'Contents Title', { next: 'Normal', p: `<w:keepNext/>${space(0, 10, 1.3)}`, r: display + type(size.h1, { bold: true, colour: accent }) }) +
+    style('TOC1', 'toc 1', { p: `<w:tabs><w:tab w:val="right" w:pos="${tw(theme.page.content)}"/></w:tabs>${space(8, 0, 1.4)}`, r: '<w:b/><w:bCs/>' }) +
+    style('TOC2', 'toc 2', { p: `<w:tabs><w:tab w:val="right" w:pos="${tw(theme.page.content)}"/></w:tabs>${space(4, 0, 1.4)}<w:ind w:left="${tw(14)}"/>` }) +
     style('Details', 'Document Details', { p: theme.centred ? `${space(0, 0, 1.5)}<w:jc w:val="center"/>` : `<w:tabs><w:tab w:val="left" w:pos="${tw(58)}"/></w:tabs>${space(0, 0, 1.5)}<w:ind w:left="${tw(58)}" w:hanging="${tw(58)}"/>`, r: type(size.small, { colour: soft }) }) +
     style('DetailsLast', 'Document Details Last', { based: 'Details', p: `${theme.headRule ? `<w:pBdr><w:bottom w:val="single" w:sz="12" w:space="12" w:color="${accent}"/></w:pBdr>` : ''}${space(0, theme.titleGap, 1.5)}` }) +
     heading(1, size.h1, 26, 8) + heading(2, size.h2, 21, 7) + heading(3, size.h3, 16, 5) + heading(4, size.h4, 13, 4, soft) + heading(5, size.h4, 13, 4, soft) + heading(6, size.h4, 13, 4, soft) +

@@ -1,5 +1,6 @@
 /* Messages -> Markdown. ChatGPT already writes Markdown, so its text is kept as it is. */
 import { closesFence } from '../document/markdown.js';
+import { contentsOf, inlineText } from '../document/model.js';
 
 /* A person's message as a Markdown quote, keeping its lines, indentation and code. */
 function quoteUser(text) {
@@ -17,9 +18,15 @@ function quoteUser(text) {
   return ['> **You:**', '>', ...quoted].join('\n');
 }
 
-export function renderMarkdown({ title, source, messages, exportedAt }) {
+export function renderMarkdown(model) {
+  const { title, source, messages, exportedAt, options, kind, assistant } = model;
   const stamp = exportedAt.toISOString().replace('T', ' ').slice(0, 16) + ' UTC';
-  const out = [`# ${title}`, '', `_Exported from ChatGPT on ${stamp} · ${source}_`, ''];
+  const out = [`# ${title}`, '', `_Exported ${kind ? '' : `from ${assistant} `}on ${stamp}${options.source ? ` · ${source}` : ''}_`, ''];
+  if (options.contents) {
+    const entries = contentsOf(model);
+    if (entries.length) out.push('**Contents**', '', ...entries.map(({ block, depth }) => `${'  '.repeat(depth)}- ${inlineText(block.inline)}`), '');
+  }
+  if (kind) return [...out, messages.map((message) => message.text.trim()).join('\n\n')].join('\n').trim() + '\n';
   messages.forEach((turn) => {
     if (turn.role === 'user') {
       out.push(quoteUser(turn.text));

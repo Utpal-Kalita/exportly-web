@@ -5,6 +5,7 @@
  *   node tools/build-pictures.mjs */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { TEMPLATES } from '../src/templates.js';
 import { SAMPLE } from '../src/sample.js';
 import { exportAll } from './sample.mjs';
 
@@ -13,9 +14,10 @@ const save = (path, { files, problems }) => {
   if (problems.length) throw new Error(problems.join('\n'));
   return Object.entries(files).forEach(([name, { bytes }]) => writeFileSync(site + path(name), bytes));
 };
-for (const dir of ['styles', 'proof']) mkdirSync(site + dir, { recursive: true });
+for (const dir of ['styles', 'proof', 'templates']) mkdirSync(site + dir, { recursive: true });
 
 save((name) => `styles/${name}`, await exportAll(SAMPLE, { formats: ['webp'] }));
+for (const { id, theme, purpose } of TEMPLATES) save(() => `templates/${id}.webp`, await exportAll(SAMPLE, { themes: [theme], formats: ['webp'], setups: { '': { template: id, purpose } } }));
 
 const PROOF = {
   maths: ['academic', String.raw`

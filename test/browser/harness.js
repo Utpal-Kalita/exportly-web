@@ -1,8 +1,12 @@
 /* Bundled by tools/sample.mjs: the export pipeline without the site around it. */
 import { buildModel, imageSources } from '../../src/document/model.js';
+import { draftMessages, originalDraft } from '../../src/document/draft.js';
+import { PURPOSES, arrange } from '../../src/document/purposes.js';
+import { DEFAULTS, applySettings, pageOptions } from '../../src/document/settings.js';
 import { THEMES } from '../../src/document/themes.js';
 import { FORMATS } from '../../src/formats/index.js';
 import { layOut, paintPage } from '../../src/formats/pages.js';
+import { TEMPLATES, templateDraft } from '../../src/templates.js';
 import { loadImages } from '../../src/load-images.js';
 
 const loadAsset = async (path) => new Uint8Array(await (await fetch('/assets/doc/' + path)).arrayBuffer());
@@ -15,10 +19,14 @@ const encode = async (blob) => {
 let images = null;
 
 /* formatId: a format, 'webp' for the first page as the preview paints it, or 'crop' for its text alone. */
-window.exportOne = async (conversation, themeId, formatId) => {
+window.exportOne = async (conversation, themeId, formatId, setup = {}) => {
   const details = { ...conversation, exportedAt: new Date('2026-12-30T12:00:00Z'), theme: THEMES[themeId] };
-  images ||= await loadImages(imageSources(buildModel(details)), { direct: false });
-  const model = buildModel({ ...details, images });
+  images ||= setup.template ? new Map() : await loadImages(imageSources(buildModel(details)), { direct: false });
+  const purpose = PURPOSES[setup.purpose];
+  const settings = { ...DEFAULTS, ...setup.settings };
+  const template = TEMPLATES.find(({ id }) => id === setup.template);
+  const draft = template ? templateDraft(template) : purpose ? arrange(conversation, purpose) : originalDraft(conversation);
+  const model = buildModel({ ...details, images, title: draft.title, ...(template ? { source: '' } : {}), kind: draft.kind, notices: [...conversation.notices, ...draft.notices], messages: draftMessages(draft, settings), theme: applySettings(THEMES[themeId], settings, purpose), options: pageOptions(settings, purpose) });
   const laid = await layOut(model);
   const right = laid.doc.querySelector('main').getBoundingClientRect().right;
   const overflow = [...laid.doc.querySelectorAll('main *')].filter((el) => el.getBoundingClientRect().width && el.getBoundingClientRect().right > right + 1.5 && !el.closest('.katex')).map((el) => el.outerHTML.slice(0, 80));

@@ -3,7 +3,8 @@ import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { inflateSync } from 'node:zlib';
+import { inflateRawSync, inflateSync } from 'node:zlib';
+import { PURPOSES } from '../src/document/purposes.js';
 import { THEMES } from '../src/document/themes.js';
 import { exportAll } from '../tools/sample.mjs';
 import { serve } from '../tools/serve.mjs';
@@ -39,6 +40,16 @@ function readPdf(bytes) {
 }
 /* The addresses a page links to, with their boxes. */
 const linksOf = (bytes) => [...bytes.toString('latin1').matchAll(/\/Rect \[([-\d. ]+)\] \/A << \/S \/URI \/URI \((.*?)\)/g)].map(([, box, url]) => ({ url, box: box.split(' ').map(Number) }));
+/* One stored or deflated file of a ZIP. */
+function unzip(bytes, name) {
+  for (let at = bytes.indexOf('PK\x03\x04', 0, 'latin1'); at >= 0; at = bytes.indexOf('PK\x03\x04', at + 4, 'latin1')) {
+    const start = at + 30 + bytes.readUInt16LE(at + 26) + bytes.readUInt16LE(at + 28);
+    if (bytes.toString('utf8', at + 30, at + 30 + bytes.readUInt16LE(at + 26)) !== name) continue;
+    const data = bytes.subarray(start, start + bytes.readUInt32LE(at + 18));
+    return (bytes.readUInt16LE(at + 8) ? inflateRawSync(data) : data).toString('utf8');
+  }
+  return '';
+}
 const contrast = (hex) => {
   const [r, g, b] = hex.match(/../g).map((part) => parseInt(part, 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
   return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
@@ -102,6 +113,137 @@ test('browser', options, async (t) => {
       for (let i = 0; i < 2500; i++) assert.ok(words.has('w' + i), 'w' + i);
       for (let i = 0; i < 300; i++) assert.ok(words.has('line' + i), 'line' + i);
       assert.ok(words.has('end'));
+    }),
+    ...[['study', 'research', 'business', 'guide'], ['ebook', 'meeting', 'proposal', 'cheatsheet']].map((purposes, at) => t.test(`every style works with ${purposes.join(', ')}`, async () => {
+      const setups = Object.fromEntries(purposes.map((purpose) => [`${purpose}-`, { purpose }]));
+      const { files, problems } = await exportAll(loadFixture(), { formats: ['pdf'], setups, port: 8798 + at });
+      assert.deepEqual(problems, []);
+      assert.equal(Object.keys(files).length, 4 * 6);
+      for (const [name, { bytes, overflow, lost }] of Object.entries(files)) {
+        assert.deepEqual(overflow, [], name);
+        assert.equal(lost, 0, name);
+        const purpose = PURPOSES[name.split('-')[0]];
+        const pages = readPdf(bytes);
+        assert.ok(pages.every((page) => page.text.includes('Made with Exportly')), name);
+        if (purpose.cover) assert.ok(pages[0].text.includes('Ebook') && !/\d of \d/.test(pages[0].text), `${name}: cover`);
+        if (!purpose.contents) continue;
+        const contents = pages.findIndex((page) => /Contents/.test(page.text));
+        for (const heading of ['A working model', 'Measured values', 'Harder notation']) { // on the page the contents name, and linked
+          const listed = Number(new RegExp(`${heading} (\\d+)`).exec(pages[contents].text)[1]);
+          assert.ok(pages[listed - 1].text.includes(heading), `${name}: ${heading} on page ${listed}`);
+        }
+        assert.equal((bytes.toString('latin1').match(/\/Dest \/entry\d+/g) || []).length, (bytes.toString('latin1').match(/\/entry\d+ \[/g) || []).length, name);
+      }
+    })),
+    t.test('page settings reach the PDF and the Word file alike', async () => {
+      const settings = { paper: 'letter', landscape: true, font: 'source-serif-4', cover: true, contents: true, running: false, source: false, images: false };
+      const { files, problems } = await exportAll(loadFixture(), { themes: ['minimal'], formats: ['pdf', 'docx', 'md'], setups: { '': { settings } }, port: 8801 });
+      assert.deepEqual(problems, []);
+      const pages = readPdf(files['minimal.pdf'].bytes);
+      assert.deepEqual([pages[0].width, pages[0].height], [792, 612]);
+      const text = pages.map((page) => page.text).join(' ');
+      assert.doesNotMatch(text, / of \d+ |00000000-test-fixture|Image not included/);
+      assert.match(files['minimal.pdf'].bytes.toString('latin1'), /source-serif-4/);
+      const part = (name) => unzip(files['minimal.docx'].bytes, name);
+      const body = part('word/document.xml');
+      assert.match(body, /<w:pgSz w:w="15840" w:h="12240" w:orient="landscape"\/>/);
+      assert.match(body, /TOC \\o/);
+      assert.match(body, /<w:pageBreakBefore\/>/);
+      assert.doesNotMatch(body, /00000000-test-fixture|<w:drawing>/);
+      assert.match(part('word/styles.xml'), /Source Serif 4/);
+      assert.doesNotMatch(part('word/footer1.xml'), /NUMPAGES/);
+      assert.match(files['minimal.md'].bytes.toString(), /\*\*Contents\*\*/);
+    }),
+    t.test('document type, editing, undo and revert change the export, and the original is kept', async () => {
+      const context = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' });
+      const page = await newPage(context);
+      const problems = [];
+      page.on('pageerror', (err) => problems.push(String(err)));
+      await page.goto('http://127.0.0.1:8795/');
+      await page.click('#sample');
+      await page.waitForSelector('.workspace:not([hidden])');
+      const exported = async (format = 'md') => {
+        await page.locator(`.format input[value=${format}]`).check({ force: true });
+        await page.click('#export');
+        await page.waitForSelector('#done:not([hidden])');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        return readFileSync(await download.path());
+      };
+      const original = (await exported()).toString();
+      await page.click('#type-open');
+      await page.locator('[name=type][value=study]').check({ force: true });
+      await page.click('#type-close');
+      assert.match(await page.textContent('#notices'), /revision summary/);
+      assert.match((await exported()).toString(), /# Revision summary/);
+
+      await page.click('#edit');
+      const section = (name) => page.locator('.part', { has: page.getByRole('checkbox', { name: `Include “${name}”` }) });
+      await page.locator('#editor input.heading').first().fill('The basic rule');
+      await section('What changes the result').getByRole('button', { name: 'Move up' }).click();
+      await page.locator('#editor .grid input').nth(4).fill('5 | five');
+      await section('Try it yourself').getByRole('checkbox').uncheck();
+      await section('Revision summary').getByRole('button', { name: 'Delete section' }).click();
+      await page.locator('.part-add').first().getByRole('button', { name: 'Add text' }).click();
+      await page.keyboard.type('A line of my own.');
+      await page.fill('#edit-title', 'Mine');
+      await page.click('#edit');
+      const edited = (await exported()).toString();
+      for (const part of [/^# Mine\n/, /\n# The basic rule\n/, /\nA line of my own\.\n/, /5 \\\| five/]) assert.match(edited, part);
+      assert.doesNotMatch(edited, /Try it yourself|Revision summary/);
+      assert.ok(edited.indexOf('What changes the result') > 0);
+      const pdf = readPdf(await exported('pdf')).map((sheet) => sheet.text).join(' ');
+      assert.match(pdf, /A line of my own\./);
+      assert.doesNotMatch(pdf, /Try it yourself/);
+
+      await page.click('#edit');
+      await page.click('#undo');
+      assert.equal(await page.locator('#editor textarea').filter({ hasText: 'A line of my own.' }).count(), 0);
+      await page.click('#revert');
+      assert.ok(await section('Revision summary').isVisible());
+      assert.ok(await page.isDisabled('#revert'));
+      await page.click('#edit');
+      await page.click('#type-open');
+      await page.locator('[name=type][value=original]').check({ force: true });
+      await page.click('#type-close');
+      await page.fill('#title', 'How compound interest works');
+      const stamp = /on \d{4}.*UTC/;
+      assert.equal((await exported()).toString().replace(stamp, ''), original.replace(stamp, ''), 'the original is untouched');
+      assert.deepEqual(problems, []);
+      await context.close();
+    }),
+    t.test('high contrast, dark-mode extensions and blocked fonts never give a blank PDF', async () => {
+      const foreign = () => new MutationObserver(() => {
+        for (const frame of document.querySelectorAll('iframe')) {
+          frame.addEventListener('load', () => {
+            const style = frame.contentDocument.createElement('style');
+            style.textContent = '*{color:#eee!important;background:#111!important}';
+            frame.contentDocument.head.append(style);
+          }, { capture: true });
+        }
+      }).observe(document, { childList: true, subtree: true });
+      await Promise.all([['contrast', { forcedColors: 'active', colorScheme: 'dark' }], ['extension', {}, foreign], ['blocked', {}, null, /fonts\.css/]].map(async ([name, settings, script, blocked]) => {
+        const context = await browser.newContext({ ...settings, acceptDownloads: true });
+        const page = await newPage(context);
+        if (script) await page.addInitScript(script);
+        if (blocked) await page.route(blocked, (route) => route.abort());
+        await page.goto('http://127.0.0.1:8795/');
+        await page.click('#sample');
+        await page.waitForSelector('.workspace:not([hidden])');
+        await page.click('#export');
+        await page.waitForSelector('#done:not([hidden]),#export-error:not([hidden])');
+        if (blocked) assert.match(await page.textContent('#export-error'), /font could not be loaded/);
+        else {
+          const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+          const bytes = readFileSync(await download.path());
+          const start = Number(/\/Contents (\d+)/.exec(bytes.toString('latin1'))[1]);
+          const raw = bytes.toString('latin1');
+          const from = raw.indexOf('stream\n', raw.indexOf(`\n${start} 0 obj`)) + 7;
+          const colours = [...inflateSync(bytes.subarray(from)).toString('latin1').matchAll(/BT ([\d.]+) ([\d.]+) ([\d.]+) rg/g)].map((m) => Math.min(...m.slice(1).map(Number)));
+          assert.ok(colours.length > 50, name);
+          assert.ok(colours.filter((value) => value > 0.8).length < colours.length / 4, `${name}: the text is dark`); // a table head may be white on blue
+        }
+        await context.close();
+      }));
     }),
     t.test('import, style, title, export and download work, offline once exported', async () => {
       const context = await browser.newContext({ acceptDownloads: true });

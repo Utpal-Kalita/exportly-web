@@ -103,3 +103,10 @@ test('the worker does not need Node compatibility', async () => {
   const { readFile } = await import('node:fs/promises');
   assert.doesNotMatch(await readFile(new URL('../public/_worker.js', import.meta.url), 'utf8'), /\bBuffer\b|\bprocess\./);
 });
+
+test('a link without a real title is named after its first heading', () => {
+  const titled = (text, answer) => docFromPostShare({ post: { text, attachments: [{ messages: [node('assistant', [answer]).message] }] } }).title;
+  assert.equal(titled('Check out this chat', 'Sure.\n\n# Question **10**\n\nText'), 'Question 10');
+  assert.equal(titled('Check out this chat', 'No heading'), 'Check out this chat');
+  assert.equal(titled('My notes', '# Other'), 'My notes');
+});

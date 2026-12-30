@@ -70,7 +70,19 @@
         <h2 id="work-title" tabindex="-1"></h2>
         <p id="work-meta"></p>
       </div>
-      <button type="button" class="quiet" id="restart">Import another</button>
+      <div class="work-actions">
+        <button type="button" class="quiet" id="edit">Edit document</button>
+        <button type="button" class="quiet" id="restart">Import another</button>
+      </div>
+    </div>
+    <div class="editing">
+      <div class="editing-bar">
+        <p>Uncheck a section to leave it out. Fields use Markdown: **bold**, *italic*, $maths$.</p>
+        <button type="button" class="quiet" id="undo" disabled>Undo</button>
+        <button type="button" class="quiet" id="revert" disabled>Revert to original</button>
+      </div>
+      <label class="editing-title"><span class="hidden">Document title</span><input id="edit-title" type="text" maxlength="300" autocomplete="off"></label>
+      <div id="editor" tabindex="-1" role="region" aria-label="Edit the document"></div>
     </div>
     <div class="controls">
       <ul id="notices" hidden></ul>
@@ -78,8 +90,31 @@
         <label class="label" for="title">Document title</label>
         <input id="title" type="text" maxlength="300" autocomplete="off">
       </div>
+      <div>
+        <p class="label" id="type-label">Document type</p>
+        <button type="button" class="chosen" id="type-open" aria-labelledby="type-label type-name" aria-haspopup="dialog">
+          <img id="type-picture" src="/assets/site/styles/professional.webp" alt="" width="44" height="58">
+          <span><strong id="type-name"></strong><span id="type-use"></span></span>
+          <span class="change">Change</span>
+        </button>
+      </div>
       <fieldset class="strip"><legend class="label">Style</legend><div data-styles="work"></div></fieldset>
       <fieldset class="formats"><legend class="label">Format</legend><div id="formats"></div></fieldset>
+      <details class="settings">
+        <summary>Page settings</summary>
+        <div class="selects">
+          <label>Paper<select id="set-paper"></select></label>
+          <label>Direction<select id="set-landscape"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+          <label>Font<select id="set-font"></select></label>
+        </div>
+        <label class="option"><input type="checkbox" data-setting="cover"><span>Cover page</span></label>
+        <label class="option"><input type="checkbox" data-setting="contents"><span>Table of contents</span></label>
+        <label class="option"><input type="checkbox" data-setting="running"><span>Header and footer</span></label>
+        <label class="option"><input type="checkbox" data-setting="pageNumbers"><span>Page numbers</span></label>
+        <label class="option"><input type="checkbox" data-setting="source"><span>Link to the conversation</span></label>
+        <label class="option"><input type="checkbox" data-setting="images"><span>Pictures</span></label>
+        <button type="button" class="plain" id="settings-reset" hidden>Reset settings</button>
+      </details>
       <label class="option" id="attribution-option" hidden><input type="checkbox" id="attribution" checked><span>Show “Made with Exportly” in the footer</span></label>
       <div class="output">
         <button type="button" class="primary" id="export">Export PDF</button>
@@ -122,7 +157,7 @@
   <h2>How it works</h2>
   <ol>
     <li><h3>Paste your ChatGPT link</h3><p>In ChatGPT, choose Share and copy the link. No link? Paste the text of an answer.</p></li>
-    <li><h3>Choose your document style</h3><p>See your own conversation on the page and switch between six styles.</p></li>
+    <li><h3>Choose a type and a style</h3><p>Keep the conversation as it was, or make it study notes, a report or a guide. Six styles, and you can edit the text.</p></li>
     <li><h3>Download your document</h3><p>Save a PDF to share, a Word file to edit or Markdown for your notes.</p></li>
   </ol>
 </section>
@@ -167,6 +202,8 @@
   <div>
     <details><summary>Which links can I use?</summary><p>Public ChatGPT links that start with chatgpt.com/share/ or chatgpt.com/s/. The address of a conversation in your own account (chatgpt.com/c/) is private, and Exportly cannot open it. Choose Share in ChatGPT to get a public link, or paste the text.</p></details>
     <details><summary>What can I export to?</summary><p>PDF, Word (.docx) and Markdown. All six styles work for PDF and Word. Markdown is plain text, so it has no style.</p></details>
+    <details><summary>What do the document types do?</summary><p>They put your conversation in the order a study note, report or guide usually has, and leave out the chat labels. This follows fixed rules in your browser; no AI rewrites your text. If your conversation has no conclusion or references, the document has none either, and Exportly tells you.</p></details>
+    <details><summary>Can I change the text before I export?</summary><p>Yes. Choose Edit document to change headings, text and tables, or to move, leave out and add sections. The pages beside it update as you type, and Revert to original brings everything back.</p></details>
     <details><summary>Does Exportly add anything to my document?</summary><p>PDFs have a small “Made with Exportly” line with a link in the footer of each page, beside the page number. There is no watermark, and Word and Markdown files have no such line.</p></details>
     <details><summary>Is my conversation stored?</summary><p>No. Pasted text stays in your browser. A share link is read through our server, which passes the conversation on without keeping it. Anyone with a share link can open it, so delete the link in ChatGPT when you no longer need it.</p></details>
     <details><summary>Is there a limit?</summary><p>A conversation can have up to 3 million characters and 80 pictures of up to 8 MB each. If something is left out, the document says so where it was.</p></details>
@@ -191,6 +228,14 @@
   </div>
   <div class="viewer" id="dialog-viewer" tabindex="0" role="region" aria-label="Your document, page by page"></div>
   <fieldset class="strip"><legend class="hidden">Document style</legend><div data-styles="dialog"></div></fieldset>
+</dialog>
+
+<dialog id="type-dialog" aria-labelledby="type-heading">
+  <div class="dialog-head">
+    <div><h2 id="type-heading">Document type</h2><p>The type decides the order and the parts. The style decides the look. Nothing is made up: a part that is not in your conversation is left out.</p></div>
+    <button type="button" class="quiet" id="type-close">Done</button>
+  </div>
+  <fieldset><legend class="hidden">Document type</legend><div id="types"></div></fieldset>
 </dialog>
 </body>
 </html>

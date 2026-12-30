@@ -24,16 +24,29 @@ export async function layOut(model) {
     await doc.fonts.ready;
     await Promise.all([...doc.images].map((image) => image.decode().catch(() => {})));
     fitEquations(doc);
-    return { doc, ...placePages(model, doc), dispose: () => frame.remove() };
+    let placed = placePages(model, doc);
+    const numbers = doc.querySelectorAll('.on-page');
+    if (numbers.length) { // the contents name pages that are known only now
+      for (const { entry, page } of placed.headings) if (entry !== null) numbers[entry].textContent = page + 1;
+      placed = placePages(model, doc);
+    }
+    return { doc, ...placed, dispose: () => frame.remove() };
   } catch (err) {
     frame.remove();
     throw err;
   }
 }
 
+/* Extensions for dark mode, fonts and the like restyle every frame, this one too. */
+function removeForeignStyles(doc) {
+  for (const sheet of doc.querySelectorAll('style:not([data-own]),link[rel~=stylesheet]:not([data-own])')) sheet.remove();
+  if (doc.adoptedStyleSheets && doc.adoptedStyleSheets.length) doc.adoptedStyleSheets = [];
+}
+
 function placePages(model, doc) {
   const { page } = model.theme;
-  const layout = readLayout(doc);
+  removeForeignStyles(doc);
+  const layout = readLayout(doc, model.theme.ink);
   const sheets = paginate(layout, (page.height - page.top - page.bottom) / PT);
   const title = [...model.title].length > 70 ? [...model.title].slice(0, 69).join('').trimEnd() + '…' : model.title;
   const header = layout.running(title);
@@ -60,10 +73,11 @@ function placePages(model, doc) {
       put(item, sheet.start - (table ? table.height : 0), sheet.start, sheet.end);
     }
     const line = ({ items }, x, top) => items.forEach((item) => out.push({ item, x: x + item.x * PT, width: item.width * PT, top, bottom: top + (item.bottom - item.top) * PT }));
-    if (index) line(header, page.side, page.top - 34);
+    const cover = model.options.cover && !index;
+    if (index && model.options.header) line(header, page.side, page.top - 34);
     const footer = layout.running(`${index + 1} of ${sheets.length}`);
     const foot = page.height - page.bottom + 26;
-    line(footer, model.theme.centred ? (page.width - footer.width * PT) / 2 : page.width - page.side - footer.width * PT, foot);
+    if (model.options.pageNumbers && !cover) line(footer, model.theme.centred ? (page.width - footer.width * PT) / 2 : page.width - page.side - footer.width * PT, foot);
     if (credit) { // left margin, on the page number's baseline
       const top = foot + (footer.items[0].baseline - credit.items[0].baseline) * PT;
       line(credit, page.side, top);
@@ -73,10 +87,10 @@ function placePages(model, doc) {
   });
   const headings = layout.headings.filter((heading) => heading.text).map((heading) => {
     const index = Math.max(0, sheets.findIndex((sheet) => heading.top < sheet.end));
-    return { level: heading.level, text: heading.text, page: index, top: page.top + (heading.top - sheets[index].start) * PT };
+    return { level: heading.level, text: heading.text, entry: heading.entry, page: index, top: page.top + (heading.top - sheets[index].start) * PT };
   });
   const placed = new Set(pages.flat().map(({ item }) => item));
-  return { pages, headings, lost: layout.items.filter((item) => item.type !== 'box' && !placed.has(item)).length };
+  return { pages, headings, lost: layout.items.filter((item) => !['box', 'link'].includes(item.type) && !placed.has(item)).length };
 }
 
 /* Draws one page onto a canvas, `width` device pixels wide. */

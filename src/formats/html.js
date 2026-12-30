@@ -2,7 +2,7 @@
 import { KATEX_SCALE, documentCss } from './html-style.js';
 import { highlight, languageName } from '../document/code.js';
 import { readMath } from '../document/math.js';
-import { blockIsRtl, formatDate, missingImageText, tableLayout } from '../document/model.js';
+import { blockIsRtl, contentsOf, formatDate, missingImageText, tableLayout } from '../document/model.js';
 import { safeHref } from '../document/inline.js';
 
 export const esc = (text) => String(text)
@@ -17,6 +17,10 @@ const dir = (tokens) => (blockIsRtl(tokens) ? ' dir="rtl"' : '');
 export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
   const conversation = model.turns.some((turn) => turn.role === 'user');
   const context = { images: model.images };
+  const { options } = model;
+  const contents = options.contents ? contentsOf(model) : [];
+  const listed = new Map(contents.map(({ block }, i) => [block, i]));
+  const chapter = options.breaks && Math.min(...model.turns.flatMap((turn) => turn.blocks).filter((block) => block.type === 'heading').map((block) => block.level));
 
   const inline = (tokens, narrow) => tokens.map((token, i) => {
     if (token.math !== undefined) {
@@ -79,8 +83,11 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
     return `<${tag} class="${block.tight ? 'tight' : 'loose'}"${block.ordered && digits > 2 ? ` style="padding-left:${digits * 0.62 + 1}em"` : ''}>${items}</${tag}>`;
   };
 
+  /* The first chapter follows a page break of its own, if there is a cover or contents. */
+  const first = (block) => model.turns[0].blocks[0] === block;
+
   const RENDER = {
-    heading: (block) => `<h${Math.min(block.level + 1, 6)} class="h${Math.min(block.level, 4)}"${dir(block.inline)}>${inline(block.inline)}</h${Math.min(block.level + 1, 6)}>`,
+    heading: (block) => `<h${Math.min(block.level + 1, 6)} class="h${Math.min(block.level, 4)}${block.level === chapter && !first(block) ? ' new-page' : ''}"${listed.has(block) ? ` data-entry="${listed.get(block)}"` : ''}${dir(block.inline)}>${inline(block.inline)}</h${Math.min(block.level + 1, 6)}>`,
     paragraph: (block) => `<p${dir(block.inline)}>${inline(block.inline)}</p>`,
     quote: (block, level) => `<blockquote>${blocks(block.blocks, level)}</blockquote>`,
     math: (block) => math(block.tex, true),
@@ -93,9 +100,12 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
   const turns = model.turns.map((turn) => {
     if (!conversation) return blocks(turn.blocks);
     const user = turn.role === 'user';
-    return `<section class="${user ? 'question' : 'answer'}"><p class="speaker">${user ? 'You' : 'ChatGPT'}</p>\n${blocks(turn.blocks)}</section>`;
+    return `<section class="${user ? 'question' : 'answer'}"><p class="speaker">${user ? 'You' : esc(model.assistant)}</p>\n${blocks(turn.blocks)}</section>`;
   }).join('\n');
   const link = safeHref(model.source);
+  const toc = contents.length ? `<nav class="contents${options.cover ? ' new-page' : ''}"><p class="contents-title">Contents</p>${contents.map(({ block, depth }, i) =>
+    `<p class="entry depth${depth}" data-goes-to="${i}"><span>${inline(block.inline.map((token) => ({ ...token, href: undefined })))}</span><span class="on-page"></span></p>`).join('')}</nav>` : '';
+  const body = turns && (options.cover || (toc && options.breaks)) ? `<div class="new-page start">${turns}</div>` : turns;
 
   return `<!doctype html>
 <html lang="${model.language || 'en'}"${model.rtl ? ' dir="rtl"' : ''}>
@@ -104,20 +114,23 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src blob: data:; base-uri 'self'">
 <base target="_blank">
 <title>${esc(model.title)}</title>
-<link rel="stylesheet" href="${assets}fonts.css">
-<link rel="stylesheet" href="${assets}katex/katex.css">
-<style>${documentCss(model)}</style>
+<link data-own rel="stylesheet" href="${assets}fonts.css">
+<link data-own rel="stylesheet" href="${assets}katex/katex.css">
+<style data-own>${documentCss(model)}</style>
+<meta name="darkreader-lock">
 </head>
 <body>
-<header>
+<header${options.cover ? ' class="cover"' : ''}>
 <h1 dir="auto">${esc(model.title)}</h1>
+${options.cover && model.kind ? `<p class="kind">${esc(model.kind)}</p>` : ''}
 <dl>
-<div><dt>Source</dt><dd>${link ? `<a href="${esc(link)}">${esc(model.source)}</a>` : esc(sentence(model.source))}</dd></div>
+${options.source ? `<div><dt>Source</dt><dd>${link ? `<a href="${esc(link)}">${esc(model.source)}</a>` : esc(sentence(model.source))}</dd></div>` : ''}
 <div><dt>Exported</dt><dd>${formatDate(model.exportedAt)}</dd></div>
 </dl>
 </header>
 <main>
-${turns}
+${toc}
+${body}
 </main>
 </body>
 </html>`;

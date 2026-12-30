@@ -1,17 +1,20 @@
 /* The document model every format renders from.
  *
- *   { title, source, exportedAt, language, rtl, theme, attribution, messages, turns: [{ role, blocks }], images, notices }
+ *   { title, source, exportedAt, language, rtl, theme, attribution, options, kind, assistant, messages, turns: [{ role, blocks }], images, notices }
  *
+ * `options` are from settings.js, `kind` names the document type, `assistant` who answered.
  * Blocks and inline tokens are described in markdown.js and inline.js.
  * `images` maps an image's src to { bytes, type, width, height } or { error }. */
 import { parseMarkdown, parseTyped } from './markdown.js';
 import { mathWidth, readMath } from './math.js';
 import { THEMES } from './themes.js';
 
-export function buildModel({ title, source, messages, exportedAt = new Date(), images = new Map(), notices = [], theme = THEMES.minimal, attribution = true }) {
+const PLAIN = { cover: false, contents: false, breaks: false, header: true, pageNumbers: true, source: true };
+
+export function buildModel({ title, source, messages, exportedAt = new Date(), images = new Map(), notices = [], theme = THEMES.minimal, attribution = true, options = PLAIN, kind = null, assistant = 'ChatGPT' }) {
   const turns = messages.map(({ role, text }) => ({ role, blocks: role === 'user' ? parseTyped(text) : parseMarkdown(text) }))
     .filter((turn) => turn.blocks.length);
-  const model = { title, source, exportedAt, messages, turns, images, theme, attribution, notices: [...notices] };
+  const model = { title, source, exportedAt, messages, turns, images, theme, attribution, options: { ...options, source: options.source && Boolean(source) }, kind, assistant, notices: [...notices] };
   const text = title + messages.map((message) => message.text).join('\n');
   model.language = detectLanguage(text);
   model.rtl = isRtl(text.replace(/[^\p{L}]/gu, '').slice(0, 400));
@@ -40,6 +43,14 @@ export function visit(model, fn) {
     if (block.head) [block.head, ...block.rows].forEach((row) => row.forEach(tokens));
   });
   model.turns.forEach((turn) => blocks(turn.blocks));
+}
+
+/* The headings a table of contents lists: two levels, or one if that is long enough. */
+export function contentsOf(model) {
+  const headings = model.turns.flatMap((turn) => turn.blocks).filter((block) => block.type === 'heading' && inlineText(block.inline).trim());
+  const top = Math.min(...headings.map((block) => block.level));
+  const two = headings.filter((block) => block.level <= top + 1);
+  return (two.length > 45 ? two.filter((block) => block.level === top) : two).map((block) => ({ block, depth: block.level - top }));
 }
 
 export function imageSources(model) {

@@ -144,23 +144,28 @@ export function paragraphs(tokens) {
   return blocks;
 }
 
-function parseBlocks(lines, depth) {
+/* onRead(from, to, block), if given, hears which lines each top-level block came from. */
+function parseBlocks(lines, depth, onRead) {
   const blocks = [];
   let i = 0;
+  let from = 0;
+  const heard = () => { if (onRead && blocks.length) onRead(from, i, blocks[blocks.length - 1]); };
   while (i < lines.length) {
     const line = lines[i];
+    from = i;
     if (!line.trim()) { i++; continue; }
     if (depth < MAX_DEPTH) {
       const heading = HEADING.exec(line);
       const read = FENCE.test(line) ? readFence(lines, i) : isTable(lines, i) ? readTable(lines, i)
         : !RULE.test(line) && ITEM.test(line) ? readList(lines, i, depth) : readMath(lines, i);
-      if (read) { blocks.push(read.block); i = read.next; continue; }
-      if (heading) { blocks.push({ type: 'heading', level: heading[1].length, inline: parseInline(heading[2]) }); i++; continue; }
-      if (RULE.test(line)) { blocks.push({ type: 'rule' }); i++; continue; }
+      if (read) { blocks.push(read.block); i = read.next; heard(); continue; }
+      if (heading) { blocks.push({ type: 'heading', level: heading[1].length, inline: parseInline(heading[2]) }); i++; heard(); continue; }
+      if (RULE.test(line)) { blocks.push({ type: 'rule' }); i++; heard(); continue; }
       if (/^\s*>/.test(line)) {
         const inner = [];
         for (; i < lines.length && /^\s*>/.test(lines[i]); i++) inner.push(lines[i].replace(/^\s*>\s?/, ''));
         blocks.push({ type: 'quote', blocks: parseBlocks(inner, depth + 1) });
+        heard();
         continue;
       }
     }
@@ -170,9 +175,25 @@ function parseBlocks(lines, depth) {
       text = (hard ? text.replace(/\\$/, '') + '\n' : text + ' ') + lines[i].trim();
       hard = / {2,}$|\\$/.test(lines[i]);
     }
-    blocks.push(...paragraphs(parseInline(text)));
+    const read = paragraphs(parseInline(text));
+    blocks.push(...read);
+    if (onRead && read.length) onRead(from, i, read.length > 1 ? { type: 'paragraph' } : read[0]);
   }
   return blocks;
+}
+
+/* -> [{ type, source }], or { type: 'heading', level, heading }: the Markdown of each block. */
+export function splitMarkdown(text) {
+  const lines = String(text).replace(/\r\n?/g, '\n').split('\n').map(untab);
+  const out = [];
+  parseBlocks(lines, 0, (from, to, { type, level }) => {
+    let source = lines.slice(from, to).join('\n').replace(/\s+$/, '');
+    if (type === 'heading') { out.push({ type, level, heading: HEADING.exec(source)[2] }); return; }
+    const fence = type === 'code' && FENCE.exec(lines[from]);
+    if (fence && fenceEnd(lines, from) < 0) source += `\n${fence[1]}`; // or it would swallow what comes after
+    out.push({ type, source });
+  });
+  return out;
 }
 
 export function parseMarkdown(text) {

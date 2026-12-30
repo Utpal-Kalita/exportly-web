@@ -18,10 +18,12 @@ export function documentCss({ theme, language }) {
   const between = '*+.code,.code+*,*+table,table+*,*+figure,figure+*,*+blockquote,blockquote+*,*+.missing,.missing+*';
   return `
 *{box-sizing:border-box}
-html{color-scheme:light;-webkit-text-size-adjust:none;text-size-adjust:none;font-variant-emoji:text}
+/* a high-contrast mode would set white text here, and the document would come out blank */
+*{forced-color-adjust:none}
+html{color-scheme:light only;-webkit-text-size-adjust:none;text-size-adjust:none;font-variant-emoji:text}
 body{margin:0;background:#fff;color:#${ink};font:400 ${size.body}pt/${leading.body} ${text};width:${page.width}pt;padding:${page.top}pt ${page.side}pt ${page.bottom}pt;overflow-wrap:anywhere;font-synthesis:none;font-variant-ligatures:none}
 h1,h2,h3,h4,h5,h6,p,dl,dd,figure,blockquote,pre,ul,ol,table{margin:0;padding:0}
-main>*+*,section>*+*,blockquote>*+*,li>*+*{margin-top:8.5pt}
+main>*+*,.start>*+*,section>*+*,blockquote>*+*,li>*+*{margin-top:8.5pt}
 
 header{padding-top:${theme.titleSpace}pt;margin-bottom:${theme.titleGap}pt}
 ${theme.headRule ? `header{padding-bottom:14pt;border-bottom:1.5pt solid #${accent}}` : ''}
@@ -33,6 +35,16 @@ dl div{display:flex;gap:12pt}
 dt{flex:0 0 46pt;font-weight:600;color:#${ink}}
 dd{min-width:0}
 
+.cover{padding-top:${Math.round((page.height - page.top - page.bottom) * 0.27)}pt}
+.cover h1{font-size:${(size.title * 1.28).toFixed(1)}pt}
+.kind{margin-top:12pt;font-size:${size.h2}pt;line-height:1.35;color:#${soft}}
+.cover dl{margin-top:26pt}
+.contents-title{font-family:${display};font-size:${size.h1}pt;font-weight:700;line-height:1.3;color:#${accent};margin-bottom:14pt}
+.contents+*{margin-top:30pt}
+.entry{display:flex;gap:16pt;justify-content:space-between;line-height:1.4}
+.contents .entry{margin-top:5.5pt}.contents .depth0{margin-top:10pt;font-weight:600}.depth1{padding-left:14pt}
+.on-page{flex:none;min-width:2.4em;text-align:right;color:#${soft};font-weight:400;font-variant-numeric:tabular-nums}
+main>.new-page,.start>.new-page{margin-top:36pt}
 h2,h3,h4,h5,h6{line-height:${leading.heading};text-wrap:balance}
 .h1{font-size:${size.h1}pt;font-weight:700;letter-spacing:-.01em}
 .h2{font-size:${size.h2}pt;font-weight:700;letter-spacing:-.006em}
@@ -42,7 +54,7 @@ h2,h3,h4,h5,h6{line-height:${leading.heading};text-wrap:balance}
 .speaker+.h1,.speaker+.h2,.speaker+.h3,.speaker+.h4{margin-top:8pt}
 .h1+*,.h2+*{margin-top:8pt}.h3+*,.h4+*{margin-top:5pt}
 
-main>section+section{margin-top:20pt}
+main>section+section,.start>section+section{margin-top:20pt}
 .answer+.question{margin-top:34pt}
 .speaker{font-size:${size.small}pt;font-weight:600;color:#${soft};margin-bottom:-4pt}
 .question p:not(.speaker,.language){white-space:pre-wrap}
@@ -54,8 +66,8 @@ ${{
   }[theme.question]}
 ${{
     spaced: '',
-    justified: 'main>p,.answer>p:not(.speaker){text-align:justify}',
-    indented: '.answer>p:not(.speaker)+p,main>p+p{margin-top:0;text-indent:15pt}'
+    justified: '.start>p,main>p,.answer>p:not(.speaker){text-align:justify}',
+    indented: '.answer>p:not(.speaker)+p,main>p+p,.start>p+p{margin-top:0;text-indent:15pt}'
   }[theme.prose]}
 
 strong{font-weight:700}em{font-style:italic}
@@ -80,6 +92,7 @@ pre code{background:none;padding:0;border-radius:0;font-size:${size.code}pt;line
 .keyword{color:#${syntax.keyword};font-weight:700}.string{color:#${syntax.string}}.number{color:#${syntax.number}}
 .comment{color:#${syntax.comment};font-style:italic}.title{color:#${syntax.title}}
 ${between}{margin-top:13pt}
+${theme.dense ? 'main>*+*,.start>*+*{margin-top:5.5pt}*+.h1{margin-top:17pt}*+.h2{margin-top:14pt}*+.h3{margin-top:11pt}.equation{margin:7pt 0}*+.code,.code+*,*+table,table+*{margin-top:8pt}.code{padding:7pt 9pt}td,th{padding-block:3.5pt}' : ''}
 
 blockquote{border-left:2.25pt solid #${soft};padding-left:13pt;color:#${soft}}
 

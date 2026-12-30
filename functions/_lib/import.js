@@ -189,7 +189,14 @@ export function docFromPostShare(json, sourceUrl) {
   const post = (json && json.post) || {};
   const { turns, notices } = collect((post.attachments || []).flatMap((attachment) => (attachment && attachment.messages) || []), stripWidgets);
   const title = cleanText(post.text || post.og_title || 'Shared ChatGPT answer').trim() || 'Shared ChatGPT answer';
-  return { title, source: sourceUrl || `https://chatgpt.com/s/${post.id || ''}`, messages: turns, notices };
+  return { title: betterTitle(title, turns), source: sourceUrl || `https://chatgpt.com/s/${post.id || ''}`, messages: turns, notices };
+}
+
+/* ChatGPT names many links "Check out this chat". The first heading says more. */
+function betterTitle(title, turns) {
+  if (!/^(?:check out this chat|shared chatgpt answer|chatgpt( conversation)?|new chat)[.!]?$/i.test(title)) return title;
+  const heading = turns.filter((turn) => turn.role === 'assistant').map((turn) => /^#{1,3}\s+(.{3,120}?)\s*#*$/m.exec(turn.text)).find(Boolean);
+  return heading && !/[$\\]/.test(heading[1]) ? heading[1].replace(/[*_`]/g, '') : title;
 }
 
 export function docFromShare(json, sourceUrl) {
@@ -222,7 +229,7 @@ export function docFromShare(json, sourceUrl) {
   const { turns, notices } = collect(order.map((node) => node.message));
 
   const title = cleanText(json.title || 'ChatGPT conversation').trim() || 'ChatGPT conversation';
-  return { title, source: sourceUrl, messages: turns, notices };
+  return { title: betterTitle(title, turns), source: sourceUrl, messages: turns, notices };
 }
 
 export async function importLink(raw) {

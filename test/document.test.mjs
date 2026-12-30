@@ -57,7 +57,7 @@ test('code keeps its indentation inside a list', async () => {
 
 test("a person's message keeps its lines and code in Markdown", () => {
   const messages = [{ role: 'user', text: 'Fix __init__:\nsecond line\n```js\nif (a) {\n  b();\n}\n```' }, { role: 'assistant', text: 'Done.' }];
-  assert.match(renderMarkdown({ title: 'T', source: 's', exportedAt: new Date(), messages }), /> \*\*You:\*\*\n>\n> Fix __init__: {2}\n> second line {2}\n> ```js\n> if \(a\) \{\n> {3}b\(\);\n> \}\n> ```/);
+  assert.match(renderMarkdown(buildModel({ title: 'T', source: 's', messages })), /> \*\*You:\*\*\n>\n> Fix __init__: {2}\n> second line {2}\n> ```js\n> if \(a\) \{\n> {3}b\(\);\n> \}\n> ```/);
 });
 
 test('inline edge cases', () => {

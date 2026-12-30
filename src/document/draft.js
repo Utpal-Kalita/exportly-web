@@ -1,0 +1,138 @@
+/* The editable document between an imported conversation and the document model.
+ *
+ *   draft    { title, kind, structured, notices, missing, sections }
+ *   section  { id, level, heading, role, included, blocks }   level 0 has no heading
+ *   block    { id, type, source }                             source is Markdown
+ *
+ * Every edit works on Markdown sources, so what is not touched stays exactly as imported. */
+import { parseTyped, splitMarkdown } from './markdown.js';
+import { splitRow } from './inline.js';
+
+let last = 0;
+export const newId = () => `d${++last}`;
+export const newBlock = (source = '', type = 'paragraph') => ({ id: newId(), type, source });
+export const newSection = (fields = {}) => ({ id: newId(), level: 1, heading: '', role: 'assistant', included: true, blocks: [], ...fields });
+
+/* Markdown -> sections, one per heading, with the text before the first heading on its own. */
+export function readSections(text, role = 'assistant') {
+  const sections = [];
+  let current = null;
+  for (const { type, level, heading, source } of splitMarkdown(text)) {
+    if (type === 'heading') { current = newSection({ level, heading, role }); sections.push(current); continue; }
+    if (!current) { current = newSection({ level: 0, role }); sections.push(current); }
+    current.blocks.push(newBlock(source, type));
+  }
+  return sections;
+}
+
+/* The conversation as it was, message by message. */
+export function originalDraft({ title, messages }) {
+  return {
+    title, kind: null, structured: false, notices: [], missing: [],
+    sections: messages.flatMap(({ role, text }) => (role === 'user'
+      ? [newSection({ level: 0, role, blocks: [newBlock(text, 'typed')] })] : readSections(text, role)))
+  };
+}
+
+const sectionSource = (section) => [
+  ...(section.level && section.heading.trim() ? [`${'#'.repeat(section.level)} ${section.heading.trim()}`] : []),
+  ...section.blocks.map((block) => block.source).filter((source) => source.trim())
+].join('\n\n');
+
+/* Pictures are taken out of the text, but not out of code that mentions them. */
+const withoutImages = (block) => (block.type === 'code' ? block
+  : { ...block, source: block.source.replace(/!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)|<img\s[^<>]*>/gi, '').replace(/^[ \t]*$/gm, '') });
+
+/* -> messages for the document model. Neighbouring sections of one speaker are one message. */
+export function draftMessages(draft, { images = true } = {}) {
+  const messages = [];
+  for (const section of draft.sections) {
+    if (!section.included) continue;
+    const text = sectionSource(images ? section : { ...section, blocks: section.blocks.map(withoutImages) });
+    if (!text.trim()) continue;
+    const previous = messages[messages.length - 1];
+    if (previous && previous.role === section.role && section.role !== 'user') previous.text += '\n\n' + text;
+    else messages.push({ role: section.role, text });
+  }
+  return messages;
+}
+
+/* ---- editing: each returns a new list of sections ---- */
+
+/* A section and the deeper ones under it move, and are removed, together. */
+export function subtree(sections, index) {
+  const { level } = sections[index];
+  let end = index + 1;
+  if (level) while (end < sections.length && sections[end].level > level && sections[end].role === sections[index].role) end++;
+  return end;
+}
+
+export function moveSection(sections, id, step) {
+  const from = sections.findIndex((section) => section.id === id);
+  if (from < 0) return sections;
+  const end = subtree(sections, from);
+  const moving = sections.slice(from, end);
+  const rest = [...sections.slice(0, from), ...sections.slice(end)];
+  let to;
+  if (step < 0) {
+    if (!from) return sections;
+    to = from - 1; // before the previous section of the same standing, or its parent
+    while (to > 0 && rest[to].level > moving[0].level) to--;
+  } else {
+    if (end >= sections.length) return sections;
+    to = subtree(rest, from);
+  }
+  return [...rest.slice(0, to), ...moving, ...rest.slice(to)];
+}
+
+export function removeSection(sections, id) {
+  const from = sections.findIndex((section) => section.id === id);
+  return from < 0 ? sections : [...sections.slice(0, from), ...sections.slice(subtree(sections, from))];
+}
+
+export function includeSection(sections, id, included) {
+  const from = sections.findIndex((section) => section.id === id);
+  const end = from < 0 ? 0 : subtree(sections, from);
+  return sections.map((section, i) => (i >= from && i < end ? { ...section, included } : section));
+}
+
+/* ---- tables and code, edited by their parts ---- */
+
+export function readTable(source) {
+  const lines = source.split('\n').filter((line) => line.trim());
+  const rows = lines.filter((_, i) => i !== 1).map(splitRow);
+  const width = Math.max(...rows.map((row) => row.length));
+  return { rule: splitRow(lines[1]), rows: rows.map((row) => Array.from({ length: width }, (_, c) => row[c] || '')) };
+}
+
+export function writeTable({ rule, rows }) {
+  const cell = (text) => {
+    const clean = text.replace(/\s*\n\s*/g, ' ').trim();
+    return splitRow(`| ${clean} |`).length === 1 ? clean : clean.replace(/\\?\|/g, '\\|');
+  };
+  const line = (cells) => `| ${cells.join(' | ')} |`;
+  return [line(rows[0].map(cell)), line(rows[0].map((_, c) => rule[c] || '---')), ...rows.slice(1).map((row) => line(row.map(cell)))].join('\n');
+}
+
+/* Text as a quote: its line breaks stay, and so does its code. */
+export const quote = (text) => {
+  let fenced = false;
+  return text.trim().split('\n').map((line) => {
+    const fence = /^\s*(?:`{3,}|~{3,})/.test(line);
+    if (fence) fenced = !fenced;
+    return `> ${line}${fence || fenced || !line.trim() ? '' : '  '}`;
+  }).join('\n');
+};
+export const unquote = (source) => source.split('\n').map((line) => line.replace(/^\s*> ?/, '').replace(/ {2,}$/, '')).join('\n');
+
+export function readCode(source) {
+  const lines = source.split('\n');
+  const [, info] = /^\s*(?:`{3,}|~{3,})\s*(.*)$/.exec(lines[0]) || ['', ''];
+  const block = parseTyped(source).find((entry) => entry.type === 'code');
+  return { info, text: block ? block.text : '' };
+}
+
+export function writeCode({ info, text }) {
+  const fence = '`'.repeat(Math.max(3, ...(text.match(/`+/g) || []).map((run) => run.length + 1)));
+  return `${fence}${info}\n${text}\n${fence}`;
+}

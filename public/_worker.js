@@ -194,7 +194,12 @@ function docFromPostShare(json2, sourceUrl) {
   const post2 = json2 && json2.post || {};
   const { turns, notices } = collect((post2.attachments || []).flatMap((attachment) => attachment && attachment.messages || []), stripWidgets);
   const title = cleanText(post2.text || post2.og_title || "Shared ChatGPT answer").trim() || "Shared ChatGPT answer";
-  return { title, source: sourceUrl || `https://chatgpt.com/s/${post2.id || ""}`, messages: turns, notices };
+  return { title: betterTitle(title, turns), source: sourceUrl || `https://chatgpt.com/s/${post2.id || ""}`, messages: turns, notices };
+}
+function betterTitle(title, turns) {
+  if (!/^(?:check out this chat|shared chatgpt answer|chatgpt( conversation)?|new chat)[.!]?$/i.test(title)) return title;
+  const heading = turns.filter((turn) => turn.role === "assistant").map((turn) => /^#{1,3}\s+(.{3,120}?)\s*#*$/m.exec(turn.text)).find(Boolean);
+  return heading && !/[$\\]/.test(heading[1]) ? heading[1].replace(/[*_`]/g, "") : title;
 }
 function docFromShare(json2, sourceUrl) {
   const mapping = json2 && json2.mapping || {};
@@ -222,7 +227,7 @@ function docFromShare(json2, sourceUrl) {
   }
   const { turns, notices } = collect(order.map((node) => node.message));
   const title = cleanText(json2.title || "ChatGPT conversation").trim() || "ChatGPT conversation";
-  return { title, source: sourceUrl, messages: turns, notices };
+  return { title: betterTitle(title, turns), source: sourceUrl, messages: turns, notices };
 }
 async function importLink(raw) {
   const found = classifyLink(raw);

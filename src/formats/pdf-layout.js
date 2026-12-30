@@ -6,7 +6,8 @@
 
 const COMPLEX = /[\u0300-\u036f\u0590-\u08ff\u0900-\u0dff\u0e00-\u0eff\u0f00-\u109f\u1780-\u17ff\u200c\u200d\u20d0-\u20ff\ufb1d-\ufdff\ufe70-\ufeff\u{1f1e6}-\u{1f1ff}\u{1f3fb}-\u{1f3ff}]/u;
 
-export function readLayout(doc) {
+/* `ink` is the text colour the document asks for, as hex. */
+export function readLayout(doc, ink) {
   const view = doc.defaultView;
   const items = [];
   const range = doc.createRange();
@@ -14,6 +15,9 @@ export function readLayout(doc) {
     const parts = (/rgba?\(([^)]+)\)/.exec(value) || ['', ''])[1].split(/[\s,/]+/).map(Number);
     return parts.length < 3 || parts[3] === 0 ? null : parts.slice(0, 3).map((part) => part / 255);
   };
+  /* The browser may insist on colours of its own, which could be white text. Then all text is ink. */
+  const wanted = ink.match(/../g).map((part) => parseInt(part, 16) / 255);
+  const overruled = String(colour(view.getComputedStyle(doc.body).color)) !== String(wanted);
 
   /* Where the baseline sits below the top of a text rectangle, asked of the browser once per font. */
   const baselines = new Map();
@@ -33,7 +37,7 @@ export function readLayout(doc) {
 
   const text = (node, style, link) => {
     const value = node.data;
-    const paint = colour(style.color);
+    const paint = overruled ? wanted : colour(style.color);
     if (!paint) return;
     const font = { family: style.fontFamily, size: parseFloat(style.fontSize), weight: Number(style.fontWeight), style: style.fontStyle };
     const push = (from, to, rect) => {
@@ -75,9 +79,9 @@ export function readLayout(doc) {
   };
 
   const boxes = (element, style) => {
-    const fill = colour(style.backgroundColor);
+    const fill = overruled ? null : colour(style.backgroundColor);
     const sides = ['Top', 'Right', 'Bottom', 'Left'].map((side) => ({
-      width: style[`border${side}Style`] === 'none' ? 0 : parseFloat(style[`border${side}Width`]), dashed: style[`border${side}Style`] === 'dashed', colour: colour(style[`border${side}Color`])
+      width: style[`border${side}Style`] === 'none' ? 0 : parseFloat(style[`border${side}Width`]), dashed: style[`border${side}Style`] === 'dashed', colour: overruled ? wanted : colour(style[`border${side}Color`])
     }));
     if (!fill && !sides.some((side) => side.width && side.colour)) return;
     const rects = style.display === 'inline' ? [...element.getClientRects()] : [element.getBoundingClientRect()];
@@ -109,7 +113,7 @@ export function readLayout(doc) {
       const value = (name) => shape[name].baseVal.value;
       items.push({
         type: 'path', d: shape.tagName === 'path' ? shape.getAttribute('d') : `M${value('x1')} ${value('y1')}L${value('x2')} ${value('y2')}`, stroke: shape.tagName === 'line' ? parseFloat(view.getComputedStyle(shape).strokeWidth) || 1 : 0,
-        matrix: [a, b, c, d, e, f], colour: colour(style.color), x: clip.left, top: clip.top, bottom: clip.bottom, width: clip.width
+        matrix: [a, b, c, d, e, f], colour: overruled ? wanted : colour(style.color), x: clip.left, top: clip.top, bottom: clip.bottom, width: clip.width
       });
     }
   };
@@ -138,6 +142,10 @@ export function readLayout(doc) {
     }
     if (element.tagName.toLowerCase() === 'svg') { drawing(element, style); return; }
     boxes(element, style);
+    if (element.dataset.goesTo) {
+      const rect = element.getBoundingClientRect();
+      items.push({ type: 'link', entry: Number(element.dataset.goesTo), x: rect.left, top: rect.top, bottom: rect.bottom, width: rect.width, edge: true });
+    }
     for (const child of element.childNodes) {
       if (child.nodeType === 3) text(child, style, link);
       else if (child.nodeType === 1) walk(child, link);
@@ -173,7 +181,7 @@ export function readLayout(doc) {
 /* Vertical spans a page break must not fall inside: `lines` never, `groups` if it can be helped. */
 function readBreaks(doc, items, offset) {
   const span = (top, bottom) => [top + offset, bottom + offset];
-  const lines = items.filter((item) => !['box', 'path'].includes(item.type)).map((item) => [item.top, item.bottom]);
+  const lines = items.filter((item) => !['box', 'path', 'link'].includes(item.type)).map((item) => [item.top, item.bottom]);
   for (const root of doc.querySelectorAll('.katex-html>.base')) { const box = root.getBoundingClientRect(); lines.push(span(box.top, box.bottom)); }
   const groups = [];
   const lineHeight = (element) => parseFloat(doc.defaultView.getComputedStyle(element).lineHeight);
@@ -211,13 +219,15 @@ function readBreaks(doc, items, offset) {
     return { top: head.top + offset, headBottom: head.bottom + offset, bottom: box.bottom + offset, height: head.height };
   });
   const headings = [...doc.querySelectorAll('h1,h2,h3,h4,h5,h6')].map((element) => ({
-    level: Number(element.tagName[1]), text: element.textContent.replace(/\s+/g, ' ').trim(), top: element.getBoundingClientRect().top + offset
+    level: Number(element.tagName[1]), text: element.textContent.replace(/\s+/g, ' ').trim(), top: element.getBoundingClientRect().top + offset, entry: element.dataset.entry ? Number(element.dataset.entry) : null
   }));
-  return { lines, groups, tables, headings };
+  // a little above the element, as tall letters reach out of their box; its margin leaves room for that
+  const breaks = [...doc.querySelectorAll('.new-page')].map((element) => element.getBoundingClientRect().top + offset - 10);
+  return { lines, groups, tables, headings, breaks };
 }
 
 /* -> [{ start, end, table }]: `table` is one whose header row is repeated at the top. */
-export function paginate({ items, lines, groups, tables, start }, height) {
+export function paginate({ items, lines, groups, tables, breaks = [], start }, height) {
   const merge = (spans) => {
     const sorted = spans.map((span) => [...span]).sort((a, b) => a[0] - b[0]);
     const out = [];
@@ -261,6 +271,8 @@ export function paginate({ items, lines, groups, tables, start }, height) {
         if (own.length) stop = Math.max(Math.min(...own), start + 1);
       }
     }
+    const forced = breaks.find((y) => y > start + 1 && y < stop);
+    if (forced) stop = forced;
     // the next page starts with the next thing on it, not with the space before
     let next = tops.find((top) => top >= stop - 0.5);
     if (next === undefined) next = end;

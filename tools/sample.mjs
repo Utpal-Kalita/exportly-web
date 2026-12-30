@@ -12,7 +12,7 @@ import { THEMES } from '../src/document/themes.js';
 import { loadFixture } from '../test/fixtures/load.mjs';
 import { serve } from './serve.mjs';
 
-export async function exportAll(conversation, { themes = Object.keys(THEMES), formats = ['pdf', 'docx', 'md'], port = 8790 } = {}) {
+export async function exportAll(conversation, { themes = Object.keys(THEMES), formats = ['pdf', 'docx', 'md'], setups = { '': {} }, port = 8790 } = {}) {
   const { chromium } = createRequire(import.meta.url)('playwright');
   const root = fileURLToPath(new URL('..', import.meta.url));
   const harness = (await build({ absWorkingDir: root, entryPoints: ['test/browser/harness.js'], bundle: true, format: 'iife', write: false, charset: 'utf8' })).outputFiles[0].text;
@@ -27,10 +27,10 @@ export async function exportAll(conversation, { themes = Object.keys(THEMES), fo
     await page.goto(`http://127.0.0.1:${port}/harness.html`);
     await page.addScriptTag({ content: harness });
     for (const theme of themes) {
-      for (const format of formats) {
+      for (const [prefix, setup] of Object.entries(setups)) for (const format of formats) {
         if (format === 'md' && theme !== themes[0]) continue; // Markdown has no theme
-        const { base64, ...facts } = await page.evaluate(([c, t, f]) => window.exportOne(c, t, f), [conversation, theme, format]);
-        files[`${theme}.${format}`] = { bytes: Buffer.from(base64, 'base64'), ...facts };
+        const { base64, ...facts } = await page.evaluate(([c, t, f, s]) => window.exportOne(c, t, f, s), [conversation, theme, format, setup]);
+        files[`${prefix}${theme}.${format}`] = { bytes: Buffer.from(base64, 'base64'), ...facts };
       }
     }
   } finally {

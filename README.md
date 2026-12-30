@@ -16,6 +16,7 @@ pasted text ─────────┴─ conversation ─ document model �
                                                        └─ Markdown
 ```
 
+- **A draft in between.** `draft.js` keeps an import as sections and blocks of Markdown. Document types (`purposes.js`) arrange it by rules, using only words from the conversation; the editor changes it; `settings.js` adjusts the page. The original is never changed.
 - **One model.** `src/document/` parses messages into blocks and inline tokens. Every format renders from it.
 - **One page list.** The browser lays the document out in a hidden frame that cannot run scripts. `pages.js` divides the result into pages. The PDF and the preview draw that same list, so the preview is the exported page.
 - **One set of styles.** `themes.js` holds the six styles, used by the PDF, the Word file and the previews.
@@ -30,9 +31,11 @@ public/assets/app/           generated from src/
 public/assets/doc/           document fonts and KaTeX (see the licences there)
 public/assets/site/          the page's own style, font and pictures
 src/app.js                   import, choices, preview, export
+src/editor.js                the document editor
+src/templates.js             example documents, also the pictures of the document types
 src/plan.js                  free or Pro
 src/images.js                limits and checks for pictures, shared with the worker
-src/document/                Markdown, maths, code, model, themes
+src/document/                Markdown, maths, code, drafts, document types, settings, model, themes
 src/formats/index.js         the list of formats; a new one is an entry here and a renderer
 src/formats/                 html, pdf-layout, pages, pdf, docx, markdown, ttf, zip
 functions/_lib/import.js     share link -> conversation
