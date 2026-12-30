@@ -1,14 +1,14 @@
 /* The page: import a conversation, choose type, style and format, edit if wanted, export, download. */
+import { count } from './count.js';
 import { draftMessages, originalDraft } from './document/draft.js';
-import { buildModel, count, imageSources } from './document/model.js';
 import { PURPOSES, arrange } from './document/purposes.js';
 import { DEFAULTS, FONTS, PAPER, applySettings, pageOptions } from './document/settings.js';
 import { THEMES } from './document/themes.js';
 import { Editor } from './editor.js';
 import { FORMATS } from './formats/index.js';
-import { layOut, paintPage } from './formats/pages.js';
 import { loadImages } from './load-images.js';
 import { isPro } from './plan.js';
+import { offerTools } from './agent.js';
 import { addressIn, assistantOf, isBlank, linkProblem, parsePasted, readFile } from './import/index.js';
 import { combine, findSame } from './merge.js';
 import { SAMPLE } from './sample.js';
@@ -23,9 +23,17 @@ const make = (tag, properties = {}, ...children) => {
   return element;
 };
 
+let engine;
+function loadEngine() {
+  engine ||= import('./engine.js');
+  engine.catch(() => { engine = null; }); // so that the next attempt asks again
+  return engine;
+}
+
+const preset = document.body.dataset; // what this page is about, if it is about one thing
 const state = {
-  theme: THEMES.aesthetic,
-  format: FORMATS[0],
+  theme: THEMES[preset.style] || THEMES.aesthetic,
+  format: FORMATS.find(({ id }) => id === preset.format) || FORMATS[0],
   attribution: true, // only Pro can turn it off
   purpose: null, // a document type; null keeps the conversation as it was
   settings: { ...DEFAULTS },
@@ -52,12 +60,13 @@ class Preview {
     const turn = ++this.turn;
     this.viewers.forEach(({ element }) => element.toggleAttribute('data-busy', true));
     this.ready = (async () => {
+      const { buildModel, layOut, paintPage } = await loadEngine();
       const model = buildModel(await this.getDocument());
       const laid = await layOut(model);
       if (turn !== this.turn) { laid.dispose(); return this.ready; }
       const old = this.current;
       this.current = { model, laid };
-      this.viewers.forEach((viewer) => { viewer.show(model, laid); viewer.element.removeAttribute('data-busy'); });
+      this.viewers.forEach((viewer) => { viewer.show(model, laid, paintPage); viewer.element.removeAttribute('data-busy'); });
       if (old) old.laid.dispose();
       this.shown(model, laid);
       return this.current;
@@ -66,7 +75,9 @@ class Preview {
   }
 }
 
-const sample = new Preview(() => ({ ...SAMPLE, exportedAt: new Date(), theme: state.theme }), [new Viewer($('sample-viewer'))]);
+/* The home page shows a picture of the sample first; its real pages follow when somebody reads on in it. */
+const stage = $('sample-viewer');
+const sample = stage && new Preview(() => ({ ...SAMPLE, exportedAt: new Date(), theme: state.theme }), [new Viewer(stage)]);
 const work = new Preview(() => workDocument(), [new Viewer($('work-viewer')), new Viewer($('dialog-viewer'))], (model, laid) => { if (state.conversation) describe(model, laid); });
 
 /* The draft for the current document type, made when it is first needed. */
@@ -99,26 +110,36 @@ async function workDocument({ theme = state.theme, cut = Infinity } = {}) {
     ...conversation, title: title(), messages, kind: draft.kind, theme: applySettings(theme, settings, purpose),
     options: pageOptions(settings, purpose), attribution: state.attribution || !isPro()
   };
+  const { buildModel, imageSources } = await loadEngine();
   const added = draft === first ? [] : imageSources(buildModel(details)).filter((src) => !conversation.images.has(src)); // typed in the editor
   if (added.length) for (const [src, image] of await loadImages(added)) conversation.images.set(src, image);
   return details;
 }
 
-let sampleSeen = false;
+let sampleLive = false;
+const startSample = () => {
+  if (sampleLive) return;
+  sampleLive = true;
+  sample.refresh().catch((err) => { console.warn(err); sampleLive = false; stage.removeAttribute('data-busy'); });
+};
+if (stage) for (const event of ['scroll', 'keydown']) stage.addEventListener(event, startSample, { once: true });
 
-new IntersectionObserver((entries, observer) => {
-  if (!entries.some((entry) => entry.isIntersecting)) return;
-  observer.disconnect();
-  sampleSeen = true;
-  sample.refresh();
-}, { rootMargin: '600px' }).observe($('sample-viewer'));
+function showSample() {
+  if (!stage || $('about').hidden) return;
+  $('style-name').textContent = state.theme.name;
+  $('style-use').textContent = state.theme.use;
+  if (sampleLive) sample.refresh();
+  else Object.assign(stage.querySelector('img'), { srcset: '', src: `/assets/site/styles/${state.theme.id}.webp` });
+}
 
 /* ---- style and format ---- */
+
+for (const event of ['focusin', 'pointerdown', 'dragover']) document.querySelector('.import').addEventListener(event, loadEngine, { once: true }); // ready by the time the text is in
 
 for (const box of document.querySelectorAll('[data-styles]')) {
   box.append(...Object.values(THEMES).map((theme) => {
     const input = make('input', { type: 'radio', name: `style-${box.dataset.styles}`, value: theme.id, onchange: () => setTheme(theme) });
-    const page = make('span', { className: 'page' }, make('img', { src: `/assets/site/styles/${theme.id}.webp`, alt: '', loading: 'lazy', width: 720, height: Math.round((720 * theme.page.height) / theme.page.width) }));
+    const page = make('span', { className: 'page' }, make('img', { src: `/assets/site/styles/${theme.id}-320.webp`, srcset: `/assets/site/styles/${theme.id}-320.webp 320w, /assets/site/styles/${theme.id}.webp 720w`, sizes: '170px', alt: '', loading: 'lazy', width: 720, height: Math.round((720 * theme.page.height) / theme.page.width) }));
     return make('label', { className: 'style' }, input, page, make('span', { className: 'name', textContent: theme.name }));
   }));
 }
@@ -130,11 +151,9 @@ function setTheme(theme) {
     input.checked = input.value === theme.id;
     if (input.checked) reveal(input.parentElement);
   }
-  $('style-name').textContent = theme.name;
-  $('style-use').textContent = theme.use;
   if (!changed) return;
   outdated();
-  if (sampleSeen && !$('about').hidden) sample.refresh();
+  showSample();
   if (state.conversation) { work.refresh(); prepare(); }
 }
 
@@ -144,7 +163,7 @@ const ORIGINAL = { id: 'original', name: 'Original conversation', use: 'Everythi
 const pictureOf = (id) => (id === 'original' ? '/assets/site/styles/aesthetic.webp' : `/assets/site/templates/${TEMPLATES.find((template) => template.purpose === id).id}.webp`);
 $('types').append(...[ORIGINAL, ...Object.values(PURPOSES)].map(({ id, name, use }) => make('label', { className: 'type' },
   make('input', { type: 'radio', name: 'type', value: id, onchange: () => setPurpose(PURPOSES[id] || null) }),
-  make('span', { className: 'page' }, make('img', { src: pictureOf(id), alt: '', loading: 'lazy', width: 720, height: 1018 })),
+  make('span', { className: 'page' }, make('img', { src: pictureOf(id).replace('.webp', '-320.webp'), alt: '', loading: 'lazy', width: 720, height: 1018 })),
   make('span', { className: 'text' }, make('strong', { textContent: name }), make('span', { textContent: use })))));
 
 function setPurpose(purpose) {
@@ -154,7 +173,7 @@ function setPurpose(purpose) {
   for (const input of document.querySelectorAll('[name=type]')) input.checked = input.value === id;
   $('type-name').textContent = name;
   $('type-use').textContent = use;
-  $('type-picture').src = pictureOf(id);
+  $('type-picture').src = pictureOf(id).replace('.webp', '-320.webp');
   showSettings();
   if (changed && state.conversation) changeDocument();
 }
@@ -231,6 +250,7 @@ async function drawThumbnails() {
     await new Promise((resolve) => { setTimeout(resolve, 120); }); // the main preview goes first
     if (id !== drawing || !state.conversation) return;
     try {
+      const { buildModel, layOut, paintPage } = await loadEngine();
       const model = buildModel(await workDocument({ theme, cut: 12000 }));
       const laid = await layOut(model);
       const canvas = document.createElement('canvas');
@@ -238,6 +258,7 @@ async function drawThumbnails() {
       laid.dispose();
       if (id !== drawing) return;
       const image = document.querySelector(`[data-styles=work] input[value=${theme.id}] ~ .page img`);
+      image.removeAttribute('srcset');
       image.src = canvas.toDataURL('image/webp', 0.9);
     } catch (err) { console.warn(err); } // the sample's picture stays
   }
@@ -306,17 +327,6 @@ function outdated() {
   exporting++;
   showOutput('export');
 }
-
-/* ---- menu, on phones ---- */
-
-const openMenu = (on) => $('menu').setAttribute('aria-expanded', String(on));
-$('menu').onclick = () => openMenu($('menu').getAttribute('aria-expanded') !== 'true');
-document.addEventListener('click', (event) => { if (!event.target.closest('#menu')) openMenu(false); });
-document.addEventListener('keydown', (event) => {
-  if (event.key !== 'Escape' || $('menu').getAttribute('aria-expanded') !== 'true') return;
-  openMenu(false);
-  $('menu').focus();
-});
 
 /* ---- import ---- */
 
@@ -488,8 +498,8 @@ function pick(found) {
 
 /* ---- templates ---- */
 
-$('templates').append(...TEMPLATES.map((template) => make('article', {},
-  make('img', { src: `/assets/site/templates/${template.id}.webp`, alt: `A page of the template “${template.name}”`, loading: 'lazy', width: 720, height: 1018 }),
+if ($('templates')) $('templates').append(...TEMPLATES.map((template) => make('article', {},
+  make('img', { src: `/assets/site/templates/${template.id}-320.webp`, srcset: `/assets/site/templates/${template.id}-320.webp 320w, /assets/site/templates/${template.id}.webp 720w`, sizes: '(max-width: 720px) 232px, (max-width: 1020px) 45vw, 290px', alt: `A page of the template “${template.name}”`, loading: 'lazy', width: 720, height: 1018 }),
   make('div', {}, make('h3', { textContent: template.name }), make('p', { className: 'category', textContent: PURPOSES[template.purpose].name }), make('p', { textContent: template.use }),
     make('button', { type: 'button', className: 'quiet', textContent: 'Use template', onclick: () => useTemplate(template) })))));
 
@@ -511,7 +521,7 @@ async function importFrom(read, start = {}) {
   $('paste-instead').hidden = true;
   setStatus('Reading the conversation…');
   try {
-    const added = [await read()].flat();
+    const [added, { buildModel, imageSources }] = await Promise.all([Promise.resolve().then(read).then((found) => [found].flat()), loadEngine().catch(() => { throw new Error('A part of Exportly could not be loaded. Check your connection and try again.'); })]);
     const sources = adding ? [...state.sources] : [];
     for (const entry of added) {
       if (!findSame(sources, entry)) sources.push(entry);
@@ -564,9 +574,9 @@ async function goTo(step) {
     document.querySelector('.workspace').hidden = step !== 'configure';
     document.body.dataset.step = step;
     $('about').hidden = step === 'configure';
-    document.querySelector('.private').href = step === 'configure' ? '/privacy' : '#privacy';
-    for (const link of document.querySelectorAll('.private, footer [aria-label=About] a')) link.target = step === 'configure' ? '_blank' : ''; // leaving would lose the document
-    if (step === 'import' && sampleSeen) sample.refresh(); // the style may have changed meanwhile
+    document.querySelector('.private').href = step === 'configure' || !$('privacy') ? '/privacy' : '#privacy';
+    for (const link of document.querySelectorAll('.private, .brand, footer [aria-label=About] a')) link.target = step === 'configure' ? '_blank' : ''; // leaving would lose the document
+    showSample(); // the style may have changed meanwhile
     scrollTo({ top: 0, behavior: 'instant' });
   };
   if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) await document.startViewTransition(change).updateCallbackDone;
@@ -580,11 +590,11 @@ $('link-form').onsubmit = (event) => {
     if (!url) { setStatus('Paste a share link first.', 'error'); $('url').focus(); return; }
     const problem = linkProblem(url);
     if (problem) { setStatus(problem, 'error'); $('paste-instead').hidden = false; return; }
-    importFrom(() => readLink(url));
+    return importFrom(() => readLink(url));
   } else {
     const text = $('text').value;
     if (isBlank(text)) { setStatus('Paste some text first.', 'error'); $('text').focus(); return; }
-    importFrom(async () => parsePasted(text));
+    return importFrom(async () => parsePasted(text));
   }
 };
 $('sample').onclick = () => importFrom(async () => SAMPLE);
@@ -691,6 +701,51 @@ $('export').onclick = async () => {
   }
 };
 
+/* ---- links and tools for assistants ---- */
+
+/* /#link=<share link> opens the page with the link filled in. Nothing is fetched until the visitor says so. */
+function fillFromAddress() {
+  const link = new URLSearchParams(location.hash.slice(1)).get('link');
+  if (!link) return;
+  history.replaceState(null, '', location.pathname + location.search);
+  if (!$('tool').matches('[data-step=import]')) return;
+  setMode('link');
+  const address = addressIn(link.slice(0, 2000));
+  $('url').value = address;
+  const problem = address ? linkProblem(address) : 'That was not a share link. Paste one here.';
+  setStatus(problem || 'Check the link, then choose Import conversation.', problem ? 'error' : '');
+  $('import').focus();
+}
+addEventListener('hashchange', fillFromAddress);
+
+const opened = (messages) => {
+  if (!state.conversation || !$('tool').matches('[data-step=configure]')) throw new Error($('status').textContent || 'The conversation could not be opened.');
+  return `Opened “${$('work-title').textContent}” with ${count(messages(), 'message')}. Call export_document to make a file.`;
+};
+async function importForAgent(fill) {
+  if ($('tool').matches('[data-step=configure]')) throw new Error('A document is already open. The visitor can close it with “Start over”.');
+  fill();
+  await $('link-form').onsubmit(new Event('submit'));
+  return opened(() => state.conversation.messages.filter(({ role }) => role !== 'part').length);
+}
+offerTools({
+  importLink: (link) => importForAgent(() => { setMode('link'); $('url').value = link; }),
+  importText: (text) => importForAgent(() => { setMode('text'); $('text').value = text; }),
+  async exportAs({ format, style, type }) {
+    if (!$('tool').matches('[data-step=configure]')) throw new Error('Open a conversation with import_conversation first.');
+    const wanted = FORMATS.find(({ id }) => id === format);
+    if (!wanted || (style && !THEMES[style]) || (type && type !== 'original' && !PURPOSES[type])) throw new Error('That format, style or type does not exist.');
+    if (type) setPurpose(PURPOSES[type] || null);
+    if (style) setTheme(THEMES[style]);
+    setFormat(wanted);
+    await $('export').onclick();
+    if (!state.file) throw new Error($('export-error').textContent || 'The document could not be built.');
+    $('download').click();
+    return `Saved ${$('file-name').textContent} (${$('file-facts').textContent}) to the visitor’s downloads.`;
+  }
+});
+
 setTheme(state.theme);
-setPurpose(null);
+setPurpose(PURPOSES[preset.purpose] || null);
 setFormat(state.format);
+fillFromAddress();

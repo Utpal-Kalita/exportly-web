@@ -1,0 +1,23 @@
+<dialog id="dialog" aria-labelledby="dialog-title">
+  <div class="dialog-head">
+    <h2 id="dialog-title"></h2>
+    <button type="button" class="quiet" id="dialog-close">Close preview</button>
+  </div>
+  <div class="viewer" id="dialog-viewer" tabindex="0" role="region" aria-label="Your document, page by page"></div>
+  <fieldset class="strip"><legend class="hidden">Document style</legend><div data-styles="dialog"></div></fieldset>
+</dialog>
+
+<dialog id="add-dialog" aria-labelledby="add-heading">
+  <div class="dialog-head">
+    <h2 id="add-heading">Add another conversation</h2>
+    <button type="button" class="quiet" id="add-close">Cancel</button>
+  </div>
+</dialog>
+
+<dialog id="type-dialog" aria-labelledby="type-heading">
+  <div class="dialog-head">
+    <div><h2 id="type-heading">Document type</h2><p>The type decides the order and the parts. The style decides the look. Nothing is made up: a part that is not in your conversation is left out.</p></div>
+    <button type="button" class="quiet" id="type-close">Done</button>
+  </div>
+  <fieldset><legend class="hidden">Document type</legend><div id="types"></div></fieldset>
+</dialog>

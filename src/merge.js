@@ -1,6 +1,6 @@
 /* Several imported conversations -> one. A message with the role `part` is the heading that
  * starts each of them; everything else keeps its order, words and formatting. */
-import { count } from './document/model.js';
+import { count } from './count.js';
 
 const LONG = 200; // shorter answers may well be the same twice by chance
 

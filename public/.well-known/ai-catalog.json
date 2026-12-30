@@ -1,0 +1,21 @@
+{
+  "entries": [
+    {
+      "description": "Turn a ChatGPT, Gemini or Claude conversation into a PDF, Word (.docx) or Markdown document with Exportly, a free website. Use when someone wants to save, print, share or hand in an AI conversation or answer, or make study notes, a report or an ebook from it.",
+      "displayName": "Exportly",
+      "identifier": "urn:air:exportly.pages.dev:exportly:skill",
+      "representativeQueries": [
+        "Save this ChatGPT conversation as a PDF",
+        "Export a ChatGPT answer with equations to Word",
+        "Turn my Gemini chat into study notes",
+        "Make an ebook from several AI conversations"
+      ],
+      "type": "application/agent-skills+md",
+      "url": "https://exportly.pages.dev/skill.md"
+    }
+  ],
+  "host": {
+    "displayName": "Exportly"
+  },
+  "specVersion": "1.0"
+}

@@ -1,3 +1,13 @@
+// site/config.mjs
+var ORIGIN = "https://exportly.pages.dev";
+var CONTACT = "utpaltech2003@gmail.com";
+var REDIRECTS = {
+  "/chatgpt-to-docx": "/chatgpt-to-word",
+  // the same thing under another name
+  "/blog": "/guides",
+  "/resources": "/guides"
+};
+
 // functions/_lib/http.js
 var HttpError = class extends Error {
   constructor(status, message) {
@@ -12,7 +22,7 @@ function json(body, status = 200) {
   });
 }
 function post(handler) {
-  return async (request) => {
+  return async (request, env) => {
     if (request.method !== "POST") return json({ error: "Use POST." }, 405);
     const from = request.headers.get("sec-fetch-site");
     if (from && from !== "same-origin") return json({ error: "Use this from the Exportly page." }, 403);
@@ -24,7 +34,7 @@ function post(handler) {
       } catch (err) {
         throw new HttpError(400, "Send JSON.");
       }
-      return await handler(body || {});
+      return await handler(body || {}, env);
     } catch (err) {
       if (err instanceof HttpError) return json({ error: err.message }, err.status);
       console.error(err);
@@ -35,15 +45,47 @@ function post(handler) {
 function limited(most, handler) {
   let counts = /* @__PURE__ */ new Map();
   let since = 0;
-  return (request) => {
+  return (request, env) => {
     const from = request.headers.get("cf-connecting-ip");
     if (Date.now() - since > 6e4) {
       counts = /* @__PURE__ */ new Map();
       since = Date.now();
     }
     if (from) counts.set(from, (counts.get(from) || 0) + 1);
-    return counts.get(from) > most ? json({ error: "That was a lot of requests. Wait a minute and try again." }, 429) : handler(request);
+    return counts.get(from) > most ? json({ error: "That was a lot of requests. Wait a minute and try again." }, 429) : handler(request, env);
   };
+}
+
+// functions/_lib/feedback.js
+var TOPICS = { question: "Question", problem: "Problem", feedback: "Feedback" };
+var MAX_MESSAGE = 2e3;
+async function sendFeedback({ topic, message, email, website }, env = {}) {
+  if (website) return { sent: true };
+  const text = typeof message === "string" ? message.trim() : "";
+  const from = typeof email === "string" ? email.trim() : "";
+  if (!text) throw new HttpError(400, "Write a message first.");
+  if (text.length > MAX_MESSAGE) throw new HttpError(400, `The message can have up to ${MAX_MESSAGE} characters.`);
+  if (from && !/^[^\s@<>,;:"]{1,64}@[^\s@<>,;:"]+\.[^\s@<>,;:".]{2,}$/.test(from)) throw new HttpError(400, "Check the email address.");
+  const subject = `Exportly: ${Object.hasOwn(TOPICS, topic) ? TOPICS[topic] : TOPICS.feedback}`;
+  if (!env.RESEND_API_KEY) throw new HttpError(503, "The form cannot send messages at the moment.");
+  let response;
+  try {
+    response = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, "content-type": "application/json" },
+      body: JSON.stringify({ from: "Exportly <onboarding@resend.dev>", to: [CONTACT], subject, text: `${text}
+
+Reply to: ${from || "no address given"}`, ...from && { reply_to: from } }),
+      signal: AbortSignal.timeout(1e4)
+    });
+  } catch (err) {
+    throw new HttpError(502, "The message could not be sent.");
+  }
+  if (!response.ok) {
+    console.error("Resend answered", response.status);
+    throw new HttpError(502, "The message could not be sent.");
+  }
+  return { sent: true };
 }
 
 // src/import/chatgpt.js
@@ -422,6 +464,7 @@ async function readLimited(response, limit = LIMITS.bytes) {
 // functions/worker.js
 var ROUTES = {
   "/api/import": limited(20, post(async ({ url }) => json(await importLink(url)))),
+  "/api/feedback": limited(5, post(async (body, env) => json(await sendFeedback(body, env)))),
   "/api/image": limited(300, post(async ({ url }) => fetchImage(url)))
 };
 async function fetchImage(raw) {
@@ -460,14 +503,35 @@ var HEADERS = {
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
   "strict-transport-security": "max-age=31536000"
 };
+var LASTING = [
+  [/^\/assets\/app\/.+-[A-Z0-9]{8}\.js$|\.woff2$/, "public, max-age=31536000, immutable"],
+  [/^\/assets\/doc\//, "public, max-age=604800"],
+  // document fonts, needed again when the connection is gone
+  [/^\/(assets\/site\/.+|favicon)\.(webp|png|jpg|svg|ico)$/, "public, max-age=86400"]
+];
 var worker_default = {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (ROUTES[pathname]) return ROUTES[pathname](request);
-    const response = await env.ASSETS.fetch(request);
+    const { pathname, search } = new URL(request.url);
+    if (ROUTES[pathname]) return ROUTES[pathname](request, env);
+    const moved = REDIRECTS[pathname.replace(/(?<=.)\/$/, "")];
+    if (moved) return new Response(null, { status: 301, headers: { location: moved + search } });
+    const page = !/\.\w+$/.test(pathname);
+    const asMarkdown = page && request.method === "GET" && /\btext\/markdown\b/.test(request.headers.get("accept") || "");
+    let response = asMarkdown ? await env.ASSETS.fetch(new Request(new URL(`${pathname === "/" ? "/index" : pathname.replace(/\/$/, "")}.md`, request.url))) : null;
+    if (!response?.ok) response = await env.ASSETS.fetch(request);
     const sent = new Response(response.body, response);
+    if (page) sent.headers.append("vary", "Accept");
+    if (response.ok && (pathname.endsWith(".md") || asMarkdown)) {
+      sent.headers.set("content-type", "text/markdown; charset=utf-8");
+      if (pathname.endsWith(".md") && pathname !== "/skill.md") sent.headers.set("link", `<${ORIGIN}${pathname.replace(/(index)?\.md$/, "")}>; rel="canonical"`);
+    }
+    if (pathname === "/.well-known/ai-catalog.json") {
+      sent.headers.set("content-type", "application/ai-catalog+json");
+      sent.headers.set("access-control-allow-origin", "*");
+    }
     for (const [name, value] of Object.entries(HEADERS)) sent.headers.set(name, value);
-    if (response.ok && pathname.startsWith("/assets/doc/")) sent.headers.set("cache-control", "public, max-age=604800");
+    const lasting = response.ok && LASTING.find(([files]) => files.test(pathname));
+    if (lasting) sent.headers.set("cache-control", lasting[1]);
     return sent;
   }
 };

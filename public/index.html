@@ -3,30 +3,42 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https:; frame-src 'self'; base-uri 'self'; form-action 'none'">
-<title>Exportly: ChatGPT, Gemini and Claude chats as PDF and Word</title>
-<meta name="description" content="Turn a ChatGPT, Gemini or Claude conversation into a well-designed PDF, an editable Word document or Markdown. Free, and made in your browser.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' blob: data:; connect-src 'self' https:; frame-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+<title>AI conversation to PDF, Word and Markdown | Exportly</title>
+<meta name="description" content="Turn ChatGPT, Gemini and Claude conversations into well-designed PDF and Word documents. Free, without an account, and made in your browser.">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="https://exportly.pages.dev/">
+<link rel="alternate" type="text/markdown" href="/index.md">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Exportly">
+<meta property="og:locale" content="en">
 <meta property="og:url" content="https://exportly.pages.dev/">
-<meta property="og:title" content="Your AI chats, beautifully documented">
-<meta property="og:description" content="Turn a ChatGPT, Gemini or Claude conversation into a PDF, Word or Markdown document.">
-<meta property="og:image" content="https://exportly.pages.dev/assets/site/social.png">
+<meta property="og:title" content="AI conversation to PDF, Word and Markdown">
+<meta property="og:description" content="Turn ChatGPT, Gemini and Claude conversations into well-designed PDF and Word documents. Free, without an account, and made in your browser.">
+<meta property="og:image" content="https://exportly.pages.dev/assets/site/social/exportly.jpg">
+<meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Three exported pages in different styles beside the words: Your AI chats, beautifully documented.">
+<meta property="og:image:alt" content="Exportly: AI conversation to PDF, Word and Markdown">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI conversation to PDF, Word and Markdown">
+<meta name="twitter:description" content="Turn ChatGPT, Gemini and Claude conversations into well-designed PDF and Word documents. Free, without an account, and made in your browser.">
+<meta name="twitter:image" content="https://exportly.pages.dev/assets/site/social/exportly.jpg">
 <meta name="theme-color" content="#131517">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/assets/site/mark.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="/assets/site/icon.png">
-<link rel="stylesheet" href="/assets/site/font.css">
+<link rel="apple-touch-icon" href="/assets/site/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="ai-catalog" href="/.well-known/ai-catalog.json">
+<link rel="preload" href="/assets/site/instrument-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/site/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site/site.css">
+<script type="module" src="/assets/site/menu.js"></script>
 <script type="module" src="/assets/app/app.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","@id":"https://exportly.pages.dev/#website","name":"Exportly","url":"https://exportly.pages.dev/","inLanguage":"en","publisher":{"@id":"https://exportly.pages.dev/#organization"}},{"@type":"Organization","@id":"https://exportly.pages.dev/#organization","name":"Exportly","url":"https://exportly.pages.dev/","logo":"https://exportly.pages.dev/assets/site/icon-512.png","contactPoint":{"@type":"ContactPoint","contactType":"customer support","email":"utpaltech2003@gmail.com"}},{"@type":["SoftwareApplication","WebApplication"],"@id":"https://exportly.pages.dev/#app","name":"Exportly","url":"https://exportly.pages.dev/","description":"Turns conversations with ChatGPT, Gemini and Claude into PDF, Word and Markdown documents.","applicationCategory":"BusinessApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"featureList":["Import from ChatGPT and Gemini share links","Import from copied text and data exports","Export to PDF, Word and Markdown","Six document styles","Editing before export"],"image":"https://exportly.pages.dev/assets/site/social/exportly.jpg","publisher":{"@id":"https://exportly.pages.dev/#organization"}}]}</script>
 </head>
 <body>
 <a class="skip" href="#tool">Skip to the export tool</a>
-
 <div class="dark">
 <header class="nav wrap">
   <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
@@ -34,7 +46,7 @@
   <nav id="site-nav" aria-label="Main">
     <a href="#how">How it works</a>
     <a href="#template-gallery">Templates</a>
-    <a href="#features">Features</a>
+    <a href="/guides">Guides</a>
     <a href="#faq">FAQ</a>
   </nav>
   <a class="private" href="#privacy"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.2 2.8 3.1v4.2c0 3.3 2.1 6 5.2 7.5 3.1-1.5 5.2-4.2 5.2-7.5V3.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Made in your browser</a>
@@ -46,7 +58,7 @@
 <div id="tool" class="hero wrap" data-step="import">
   <div class="intro">
     <h1>Your AI chats, beautifully documented.</h1>
-    <p class="lede">Paste a ChatGPT or Gemini link, or text copied from Claude. Download a PDF, a Word document or Markdown.</p>
+    <p class="lede">Paste a ChatGPT or Gemini link, or text copied from Claude. Download a PDF, a Word document or Markdown. Free, with no account.</p>
   </div>
 
   <section class="import" aria-label="Import a conversation">
@@ -88,9 +100,9 @@
   </section>
 
   <div class="fan" aria-hidden="true">
-    <img src="/assets/site/styles/technical.webp" alt="" width="720" height="1018">
-    <img src="/assets/site/styles/professional.webp" alt="" width="720" height="1018">
-    <img src="/assets/site/styles/aesthetic.webp" alt="" width="720" height="1018">
+    <img src="/assets/site/styles/technical.webp" srcset="/assets/site/styles/technical-320.webp 320w, /assets/site/styles/technical.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" decoding="async">
+    <img src="/assets/site/styles/professional.webp" srcset="/assets/site/styles/professional-320.webp 320w, /assets/site/styles/professional.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" decoding="async">
+    <img src="/assets/site/styles/aesthetic.webp" srcset="/assets/site/styles/aesthetic-320.webp 320w, /assets/site/styles/aesthetic.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" decoding="async">
   </div>
 
   <section class="workspace" aria-labelledby="work-title" hidden>
@@ -154,6 +166,7 @@
           <p><strong id="file-name"></strong><span id="file-facts"></span></p>
           <a class="primary" id="download">Download</a>
           <ul id="file-notes"></ul>
+          <p class="feedback">Something wrong, or an idea? <a href="/contact?topic=feedback" target="_blank">Send feedback</a></p>
         </div>
         <p id="export-error" role="alert" hidden></p>
       </div>
@@ -174,9 +187,9 @@
   </div>
   <div class="studio">
     <div class="stage">
-      <div class="viewer" id="sample-viewer" tabindex="0" role="region" aria-label="Sample document in the selected style"></div>
+      <div class="viewer" id="sample-viewer" tabindex="0" role="region" aria-label="Sample document in the selected style"><div class="sheet"><img src="/assets/site/styles/aesthetic.webp" srcset="/assets/site/styles/aesthetic-320.webp 320w, /assets/site/styles/aesthetic.webp 720w" sizes="(max-width: 720px) 88vw, 560px" alt="First page of the sample conversation as a PDF, in the selected style" width="720" height="1018" loading="lazy" decoding="async"></div></div>
       <div class="stage-foot">
-        <p><strong id="style-name"></strong><span id="style-use"></span></p>
+        <p><strong id="style-name">Aesthetic</strong><span id="style-use">Soft colours and generous type, for things you want to share</span></p>
         <a class="primary" href="#tool">Import a conversation</a>
       </div>
     </div>
@@ -205,15 +218,15 @@
   <h2>What survives the trip out of the chat</h2>
   <div class="proof">
     <figure class="wide">
-      <div><img src="/assets/site/proof/maths.webp" alt="Typeset equations from an exported page: a Gaussian integral and a matrix product" loading="lazy"></div>
+      <div><img src="/assets/site/proof/maths.webp" alt="Typeset equations from an exported page: a Gaussian integral and a matrix product" width="1204" height="350" loading="lazy" decoding="async"></div>
       <figcaption><h3>Equations, properly typeset</h3><p>LaTeX becomes real mathematics: fractions, roots, sums and matrices. In Word they are native equations you can click into and change.</p></figcaption>
     </figure>
     <figure>
-      <div><img src="/assets/site/proof/code.webp" alt="A Python code block from an exported page, with coloured syntax" loading="lazy"></div>
+      <div><img src="/assets/site/proof/code.webp" alt="A Python code block from an exported page, with coloured syntax" width="1370" height="625" loading="lazy" decoding="async"></div>
       <figcaption><h3>Code with its colours</h3><p>Code blocks keep their language, indentation and syntax highlighting. Long lines wrap, never run off the page.</p></figcaption>
     </figure>
     <figure>
-      <div><img src="/assets/site/proof/table.webp" alt="A table and a nested list from an exported page" loading="lazy"></div>
+      <div><img src="/assets/site/proof/table.webp" alt="A table and a nested list from an exported page" width="1308" height="564" loading="lazy" decoding="async"></div>
       <figcaption><h3>Tables, pictures and nested lists</h3><p>Column headings repeat when a table runs onto the next page. Pictures keep their proportions.</p></figcaption>
     </figure>
     <div class="facts">
@@ -222,6 +235,18 @@
       <div><h3>Made on your own device</h3><p>Once a conversation is imported, building the document needs no server.</p></div>
     </div>
   </div>
+</section>
+
+<section class="related wrap" id="uses">
+  <h2>Made for what you need</h2>
+  <ul>
+    <li><a href="/chatgpt-to-pdf">ChatGPT to PDF</a><span>A PDF with real pages from a share link</span></li>
+    <li><a href="/chatgpt-to-word">ChatGPT to Word</a><span>A .docx file you can edit, with real equations</span></li>
+    <li><a href="/ai-to-pdf">Gemini and Claude to PDF</a><span>Every assistant, alone or together</span></li>
+    <li><a href="/ai-study-notes">AI study notes</a><span>Key terms, topics and a revision summary</span></li>
+    <li><a href="/ai-document-generator">AI document generator</a><span>Reports, proposals, papers and guides</span></li>
+    <li><a href="/chatgpt-to-ebook">ChatGPT to ebook</a><span>A cover, contents and chapters</span></li>
+  </ul>
 </section>
 
 <section class="privacy" id="privacy">
@@ -239,10 +264,11 @@
 <section class="faq wrap" id="faq">
   <h2>Questions</h2>
   <div>
-    <details><summary>Does it work with Claude and Gemini?</summary><p>Yes. Gemini works with share links and pasted text. Claude works with pasted text and the file from its data export, but not with links, because Claude does not let other sites read them. ChatGPT works with links, text and its data export.</p></details>
+    <details><summary>Is Exportly free?</summary><p>Yes. There is nothing to pay and no account to make.</p></details>
+    <details><summary>Does it work with Claude and Gemini?</summary><p>Yes. Gemini works with share links and pasted text. Claude works with pasted text and the file from its data export, but not with links, because Claude does not let other sites read them. <a href="/ai-to-pdf">See what works for each assistant</a>. ChatGPT works with links, text and its data export.</p></details>
     <details><summary>Can I put several conversations in one document?</summary><p>Yes. After importing one, choose Add another conversation. You can change the order and remove them again. An answer that is in two of them appears once, and Exportly tells you. A data export lets you choose several at once.</p></details>
     <details><summary>Which links can I use?</summary><p>Public links from ChatGPT (chatgpt.com/share/ or chatgpt.com/s/) and Gemini (gemini.google.com/share/ or share.gemini.google/). The address of a conversation in your own account (chatgpt.com/c/ or gemini.google.com/app/) is private, and Exportly cannot open it. Choose Share there to get a public link, or paste the text.</p></details>
-    <details><summary>What can I export to?</summary><p>PDF, Word (.docx) and Markdown. All six styles work for PDF and Word. Markdown is plain text, so it has no style.</p></details>
+    <details><summary>What can I export to?</summary><p>PDF, Word (.docx) and Markdown. All six styles work for <a href="/chatgpt-to-pdf">PDF</a> and <a href="/chatgpt-to-word">Word</a>. Markdown is plain text, so it has no style.</p></details>
     <details><summary>What do the document types do?</summary><p>They put your conversation in the order a study note, report or guide usually has, and leave out the chat labels. This follows fixed rules in your browser; no AI rewrites your text. If your conversation has no conclusion or references, the document has none either, and Exportly tells you.</p></details>
     <details><summary>Can I change the text before I export?</summary><p>Yes. Choose Edit document to change headings, text and tables, or to move, leave out and add sections. The pages beside it update as you type, and Revert to original brings everything back.</p></details>
     <details><summary>Does Exportly add anything to my document?</summary><p>PDFs have a small “Made with Exportly” line with a link in the footer of each page, beside the page number. There is no watermark, and Word and Markdown files have no such line.</p></details>
@@ -258,8 +284,9 @@
 <footer class="dark">
   <div class="wrap">
     <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
-    <nav aria-label="Product"><a href="#tool">Export a conversation</a><a href="#styles">Styles</a><a href="#template-gallery">Templates</a><a href="#features">Features</a><a href="#faq">FAQ</a></nav>
-    <nav aria-label="About"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="https://github.com/utpal-kalita/exportly-web/issues">Contact</a></nav>
+    <nav aria-label="Uses"><a href="/chatgpt-to-pdf">ChatGPT to PDF</a><a href="/chatgpt-to-word">ChatGPT to Word</a><a href="/ai-to-pdf">Gemini and Claude to PDF</a><a href="/ai-study-notes">AI study notes</a><a href="/ai-document-generator">AI document generator</a><a href="/chatgpt-to-ebook">ChatGPT to ebook</a></nav>
+    <nav aria-label="Product"><a href="#styles">Styles</a><a href="#template-gallery">Templates</a><a href="#features">Features</a><a href="/guides">Guides</a></nav>
+    <nav aria-label="About"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="/contact">Contact us</a></nav>
     <p>Exportly is independent and not affiliated with OpenAI, Anthropic or Google. ChatGPT is a trademark of OpenAI, Claude of Anthropic and Gemini of Google.</p>
   </div>
 </footer>

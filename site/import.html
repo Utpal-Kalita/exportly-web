@@ -1,0 +1,38 @@
+  <section class="import" aria-label="Import a conversation">
+    <div class="tabs" role="tablist" aria-label="What to import">
+      <button type="button" role="tab" id="tab-link" aria-controls="panel-link" aria-selected="true">Share link</button>
+      <button type="button" role="tab" id="tab-text" aria-controls="panel-text" aria-selected="false" tabindex="-1">Pasted text</button>
+      <button type="button" role="tab" id="tab-file" aria-controls="panel-file" aria-selected="false" tabindex="-1">File</button>
+    </div>
+    <noscript><p class="no-script">Exportly makes documents in your browser, so it needs JavaScript. Turn it on in your browser settings, then reload this page.</p></noscript>
+    <form id="link-form" novalidate>
+      <div id="panel-link" role="tabpanel" aria-labelledby="tab-link">
+        <div class="urlbar">
+          <label class="hidden" for="url">ChatGPT or Gemini share link</label>
+          <input id="url" type="text" inputmode="url" placeholder="Paste your ChatGPT or Gemini share link..." autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="status">
+          <button type="button" id="paste">Paste</button>
+        </div>
+      </div>
+      <div id="panel-text" role="tabpanel" aria-labelledby="tab-text" hidden>
+        <label class="hidden" for="text">Conversation or answer</label>
+        <textarea id="text" spellcheck="false" placeholder="Paste an answer or a whole conversation from ChatGPT, Claude or Gemini. The copy button under an answer keeps its formatting." aria-describedby="status"></textarea>
+      </div>
+      <div id="panel-file" role="tabpanel" aria-labelledby="tab-file" hidden>
+        <label class="drop"><input type="file" id="file" accept=".zip,.json,.md,.markdown,.txt" aria-describedby="status"><strong>Choose a file, or drop it here</strong><span>The data export from ChatGPT or Claude (.zip or .json), or any .md or .txt file. It is read on your device.</span></label>
+        <div id="picker" hidden>
+          <p id="picker-count"></p>
+          <input id="picker-search" type="search" placeholder="Search titles" aria-label="Search titles" autocomplete="off">
+          <div id="picker-list" role="group" aria-label="Conversations"></div>
+          <p id="picker-more"></p>
+          <button type="button" class="primary" id="picker-import" disabled>Import</button>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="primary" id="import">Import conversation</button>
+        <button type="button" class="quiet" id="sample">Try a sample</button>
+      </div>
+    </form>
+    <div id="status" role="status"></div>
+    <button type="button" class="quiet" id="paste-instead" hidden>Paste the text instead</button>
+  </section>
+

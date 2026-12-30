@@ -1,0 +1,55 @@
+# Exportly
+
+> Exportly is a free website that turns conversations with ChatGPT, Gemini and Claude into well-designed PDF, Word and Markdown documents. It runs in the browser.
+
+- Free, without an account.
+- Reads: public share links from ChatGPT and Gemini; text copied from any assistant; data exports (.zip or .json) from ChatGPT and Claude; .md and .txt files.
+- Does not read: Claude share links, private chat addresses, or anything behind a login.
+- Writes: PDF, Word (.docx) and Markdown. Not EPUB or Google Docs.
+- Keeps headings, lists, tables, code with highlighting, and LaTeX equations. In Word, equations can be edited.
+- Six styles: Aesthetic, Minimal, Professional, Technical, Academic and Ebook.
+- Document types: study notes, research paper, business report, technical guide, ebook, meeting notes, project proposal and cheat sheet. They sort the text by fixed rules. No AI rewrites it.
+- Several conversations can go into one document, and the text can be edited before the export.
+- Documents are made in the browser. Pasted text and files are not uploaded. A share link is read through Exportly's server, which does not keep the conversation.
+- Pictures uploaded to ChatGPT or made by it are not part of a shared chat, so they are missing from the document.
+- Each PDF page has a small "Made with Exportly" line in its footer.
+
+## Open Exportly with a conversation
+
+Add the share link after `#link=`, URL-encoded:
+
+```
+https://exportly.pages.dev/#link=https%3A%2F%2Fchatgpt.com%2Fshare%2FSHARE-ID
+```
+
+The page opens with the link filled in. The person checks it and chooses "Import conversation". The part after `#` is not sent to the server when the page loads.
+
+The same works on every page listed under Tools. Each starts with the settings for its purpose.
+
+## Tools
+
+- [Home](https://exportly.pages.dev/index.md): what Exportly does, with questions and answers
+- [ChatGPT to PDF](https://exportly.pages.dev/chatgpt-to-pdf.md): Convert a ChatGPT conversation to a clean PDF. Paste the share link, choose one of six styles and download. Equations, code and tables stay intact.
+- [ChatGPT to Word](https://exportly.pages.dev/chatgpt-to-word.md): Export ChatGPT answers to an editable Word document. Headings, tables, code and equations arrive as real Word content that you can change.
+- [Gemini and Claude to PDF](https://exportly.pages.dev/ai-to-pdf.md): Save conversations from Gemini, Claude, ChatGPT and other AI assistants as a PDF. See what works for each one, and combine several in one document.
+- [AI study notes](https://exportly.pages.dev/ai-study-notes.md): Turn ChatGPT, Gemini or Claude answers into study notes with topics, key terms and a revision summary, or into a cheat sheet. Free PDF or Word file.
+- [AI document generator](https://exportly.pages.dev/ai-document-generator.md): Turn what ChatGPT, Gemini or Claude wrote into a finished report, proposal, research paper, guide or meeting notes. Edit it, then export PDF or Word.
+- [ChatGPT to ebook](https://exportly.pages.dev/chatgpt-to-ebook.md): Turn ChatGPT conversations into an ebook with a cover, a contents page and chapters. Edit and reorder it, then download a PDF or Word file for free.
+
+## Guides
+
+- [How to save a ChatGPT conversation as a PDF](https://exportly.pages.dev/guides/save-chatgpt-conversation-as-pdf.md): Five ways to save a ChatGPT conversation as a PDF, from printing the page to a full data export, with what each one keeps and when to use it.
+- [How to export ChatGPT answers to Word](https://exportly.pages.dev/guides/export-chatgpt-answers-to-word.md): Paste ChatGPT answers into Word without stray symbols. How to fix headings, tables, code and equations by hand, and when to use a .docx file instead.
+- [How to turn ChatGPT answers into study notes](https://exportly.pages.dev/guides/chatgpt-answers-into-study-notes.md): A simple method for study notes from ChatGPT: ask in a structure you can revise from, check the facts, cut the text, and test yourself with it.
+- [How to turn ChatGPT conversations into an ebook](https://exportly.pages.dev/guides/chatgpt-conversation-to-ebook.md): Plan an ebook with ChatGPT, write it chapter by chapter, edit out the repetition and check the facts, then make a PDF, Word or EPUB file from it.
+- [How to save AI conversations for future reference](https://exportly.pages.dev/guides/save-ai-conversations.md): Chats and share links can disappear. How to back up ChatGPT, Claude and Gemini conversations, which format to keep, and how to find them again.
+- [How to organise AI-generated research notes](https://exportly.pages.dev/guides/organise-ai-research-notes.md): A system for research notes from ChatGPT, Claude and Gemini: separate claims from sources, mark what you have checked, and keep one note per question.
+- [How to export mathematical equations from ChatGPT](https://exportly.pages.dev/guides/export-equations-from-chatgpt.md): Get equations from ChatGPT into Word, Google Docs, LaTeX or a PDF without broken symbols. Includes the Word steps for LaTeX and a list of common errors.
+- [How to turn AI conversations into professional reports](https://exportly.pages.dev/guides/ai-conversations-to-reports.md): Turn a ChatGPT, Claude or Gemini chat into a report people act on: lead with the decision, cut chat phrases, check the figures and lay it out well.
+
+## About
+
+- [Contact](https://exportly.pages.dev/contact.md): a form, or utpaltech2003@gmail.com
+- [Privacy policy](https://exportly.pages.dev/privacy.md): what stays in the browser and what does not
+- [Terms of service](https://exportly.pages.dev/terms.md)
+- [Skill for agents](https://exportly.pages.dev/skill.md): when and how to use Exportly for someone

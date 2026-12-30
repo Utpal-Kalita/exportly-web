@@ -1,5 +1,4 @@
 /* Shows a laid-out document as its real pages, painting only those near the visible area. */
-import { paintPage } from './formats/pages.js';
 
 export class Viewer {
   constructor(element) {
@@ -16,11 +15,12 @@ export class Viewer {
   }
 
   /* Keeps the reading position when only the style changes. */
-  show(model, laid) {
+  show(model, laid, paintPage) {
     const { element } = this;
     const position = element.scrollHeight > element.clientHeight ? element.scrollTop / element.scrollHeight : 0;
     this.observer.disconnect();
     this.model = model;
+    this.paintPage = paintPage;
     this.laid = laid;
     const { width, height } = model.theme.page;
     this.sheets = laid.pages.map((_, index) => {
@@ -44,7 +44,7 @@ export class Viewer {
     const width = Math.round(sheet.clientWidth * Math.min(2.5, Math.max(1.5, devicePixelRatio || 1)));
     if (!width || sheet.painted === width || !this.laid.doc.defaultView) return;
     sheet.painted = width;
-    paintPage(sheet.firstChild, this.model, this.laid, sheet.index, width);
+    this.paintPage(sheet.firstChild, this.model, this.laid, sheet.index, width);
   }
 
   clear(sheet) {

@@ -2,4 +2,5 @@ User-agent: *
 Allow: /
 Disallow: /api/
 
+# For AI assistants: https://exportly.pages.dev/llms.txt
 Sitemap: https://exportly.pages.dev/sitemap.xml

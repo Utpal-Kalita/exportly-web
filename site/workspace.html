@@ -1,0 +1,71 @@
+  <section class="workspace" aria-labelledby="work-title" hidden>
+    <div class="work-head">
+      <div>
+        <h1 id="work-title" tabindex="-1"></h1>
+        <p id="work-meta"></p>
+      </div>
+      <div class="work-actions">
+        <button type="button" class="quiet" id="edit">Edit document</button>
+        <button type="button" class="quiet" id="restart">Start over</button>
+      </div>
+    </div>
+    <div class="editing">
+      <div class="editing-bar">
+        <p>Uncheck a section to leave it out. Fields use Markdown: **bold**, *italic*, $maths$.</p>
+        <button type="button" class="quiet" id="undo" disabled>Undo</button>
+        <button type="button" class="quiet" id="revert" disabled>Revert to original</button>
+      </div>
+      <label class="editing-title"><span class="hidden">Document title</span><input id="edit-title" type="text" maxlength="300" autocomplete="off"></label>
+      <div id="editor" tabindex="-1" role="region" aria-label="Edit the document"></div>
+    </div>
+    <div class="controls">
+      <ul id="notices" hidden></ul>
+      <div>
+        <label class="label" for="title">Document title</label>
+        <input id="title" type="text" maxlength="300" autocomplete="off">
+        <ol id="sources" aria-label="Conversations in this document" hidden></ol>
+        <button type="button" class="plain" id="add" aria-haspopup="dialog">Add another conversation</button>
+      </div>
+      <div>
+        <p class="label" id="type-label">Document type</p>
+        <button type="button" class="chosen" id="type-open" aria-labelledby="type-label type-open" aria-haspopup="dialog">
+          <img id="type-picture" src="/assets/site/styles/aesthetic.webp" alt="" width="44" height="58">
+          <span><strong id="type-name"></strong><span id="type-use"></span></span>
+          <span class="change">Change</span>
+        </button>
+      </div>
+      <fieldset class="strip"><legend class="label">Style</legend><div data-styles="work"></div></fieldset>
+      <fieldset class="formats"><legend class="label">Format</legend><div id="formats"></div></fieldset>
+      <details class="settings">
+        <summary>Page settings</summary>
+        <div class="selects">
+          <label>Paper<select id="set-paper"></select></label>
+          <label>Direction<select id="set-landscape"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
+          <label>Font<select id="set-font"></select></label>
+        </div>
+        <label class="option"><input type="checkbox" data-setting="cover"><span>Cover page</span></label>
+        <label class="option"><input type="checkbox" data-setting="contents"><span>Table of contents</span></label>
+        <label class="option"><input type="checkbox" data-setting="running"><span>Header and footer</span></label>
+        <label class="option"><input type="checkbox" data-setting="pageNumbers"><span>Page numbers</span></label>
+        <label class="option"><input type="checkbox" data-setting="source"><span>Link to the conversation</span></label>
+        <label class="option"><input type="checkbox" data-setting="images"><span>Pictures</span></label>
+        <button type="button" class="plain" id="settings-reset" hidden>Reset settings</button>
+      </details>
+      <label class="option" id="attribution-option" hidden><input type="checkbox" id="attribution" checked><span>Show “Made with Exportly” in the footer</span></label>
+      <div class="output">
+        <button type="button" class="primary" id="export">Export PDF</button>
+        <div id="progress" hidden><progress max="1"></progress><span role="status"></span></div>
+        <div id="done" hidden>
+          <p><strong id="file-name"></strong><span id="file-facts"></span></p>
+          <a class="primary" id="download">Download</a>
+          <ul id="file-notes"></ul>
+          <p class="feedback">Something wrong, or an idea? <a href="/contact?topic=feedback" target="_blank">Send feedback</a></p>
+        </div>
+        <p id="export-error" role="alert" hidden></p>
+      </div>
+    </div>
+    <div class="desk">
+      <div class="viewer" id="work-viewer" tabindex="0" role="region" aria-label="Your document, page by page"></div>
+      <button type="button" class="quiet" data-preview>Preview document</button>
+    </div>
+  </section>

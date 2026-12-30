@@ -1,12 +1,15 @@
 /* The server side of Exportly: what a browser cannot do because other sites do not allow it.
- * It reads a share link, and fetches a picture whose host refuses direct access.
+ * It reads a share link, sends the contact form, and fetches a picture whose host refuses direct access.
  * Documents are made in the browser. Bundled into public/_worker.js. */
+import { sendFeedback } from './_lib/feedback.js';
 import { HttpError, json, limited, post } from './_lib/http.js';
 import { importLink } from './_lib/import.js';
+import { ORIGIN, REDIRECTS } from '../site/config.mjs';
 import { checkImageUrl, inspectImage, readLimited } from '../src/images.js';
 
 const ROUTES = {
   '/api/import': limited(20, post(async ({ url }) => json(await importLink(url)))),
+  '/api/feedback': limited(5, post(async (body, env) => json(await sendFeedback(body, env)))),
   '/api/image': limited(300, post(async ({ url }) => fetchImage(url)))
 };
 
@@ -45,14 +48,33 @@ const HEADERS = {
   'strict-transport-security': 'max-age=31536000'
 };
 
+/* How long a browser may keep a file. Names with a hash and fonts never change; everything else is asked for again. */
+const LASTING = [
+  [/^\/assets\/app\/.+-[A-Z0-9]{8}\.js$|\.woff2$/, 'public, max-age=31536000, immutable'],
+  [/^\/assets\/doc\//, 'public, max-age=604800'], // document fonts, needed again when the connection is gone
+  [/^\/(assets\/site\/.+|favicon)\.(webp|png|jpg|svg|ico)$/, 'public, max-age=86400']
+];
+
 export default {
   async fetch(request, env) {
-    const { pathname } = new URL(request.url);
-    if (ROUTES[pathname]) return ROUTES[pathname](request);
-    const response = await env.ASSETS.fetch(request);
+    const { pathname, search } = new URL(request.url);
+    if (ROUTES[pathname]) return ROUTES[pathname](request, env);
+    const moved = REDIRECTS[pathname.replace(/(?<=.)\/$/, '')];
+    if (moved) return new Response(null, { status: 301, headers: { location: moved + search } });
+    const page = !/\.\w+$/.test(pathname); // every page also exists as Markdown, for assistants that ask for it
+    const asMarkdown = page && request.method === 'GET' && /\btext\/markdown\b/.test(request.headers.get('accept') || '');
+    let response = asMarkdown ? await env.ASSETS.fetch(new Request(new URL(`${pathname === '/' ? '/index' : pathname.replace(/\/$/, '')}.md`, request.url))) : null;
+    if (!response?.ok) response = await env.ASSETS.fetch(request);
     const sent = new Response(response.body, response);
+    if (page) sent.headers.append('vary', 'Accept');
+    if (response.ok && (pathname.endsWith('.md') || asMarkdown)) {
+      sent.headers.set('content-type', 'text/markdown; charset=utf-8');
+      if (pathname.endsWith('.md') && pathname !== '/skill.md') sent.headers.set('link', `<${ORIGIN}${pathname.replace(/(index)?\.md$/, '')}>; rel="canonical"`);
+    }
+    if (pathname === '/.well-known/ai-catalog.json') { sent.headers.set('content-type', 'application/ai-catalog+json'); sent.headers.set('access-control-allow-origin', '*'); }
     for (const [name, value] of Object.entries(HEADERS)) sent.headers.set(name, value);
-    if (response.ok && pathname.startsWith('/assets/doc/')) sent.headers.set('cache-control', 'public, max-age=604800'); // document fonts, needed again when the connection is gone
+    const lasting = response.ok && LASTING.find(([files]) => files.test(pathname));
+    if (lasting) sent.headers.set('cache-control', lasting[1]);
     return sent;
   }
 };

@@ -1,0 +1,88 @@
+<section class="styles wrap" id="styles">
+  <div class="head">
+    <h2>One conversation, six ways to set it</h2>
+    <p>These are real exported pages, all from the same sample. Pick one and the export tool uses it.</p>
+  </div>
+  <div class="studio">
+    <div class="stage">
+      <div class="viewer" id="sample-viewer" tabindex="0" role="region" aria-label="Sample document in the selected style"><div class="sheet">{{img styles/aesthetic.webp | First page of the sample conversation as a PDF, in the selected style | (max-width: 720px) 88vw, 560px}}</div></div>
+      <div class="stage-foot">
+        <p><strong id="style-name">Aesthetic</strong><span id="style-use">Soft colours and generous type, for things you want to share</span></p>
+        <a class="primary" href="#tool">Import a conversation</a>
+      </div>
+    </div>
+    <fieldset class="gallery"><legend class="hidden">Document style</legend><div data-styles="gallery"></div></fieldset>
+  </div>
+</section>
+
+<section class="templates wrap" id="template-gallery">
+  <div class="head">
+    <h2>Or start from a template</h2>
+    <p>Example documents we wrote. Open one, replace the text and export it.</p>
+  </div>
+  <div id="templates"></div>
+</section>
+
+<section class="how wrap" id="how">
+  <h2>How it works</h2>
+  <ol>
+    <li><h3>Paste your link</h3><p>In ChatGPT or Gemini, choose Share and copy the link. No link? Paste the text of an answer.</p></li>
+    <li><h3>Choose a type and a style</h3><p>Keep the conversation as it was, or make it study notes, a report or a guide. Six styles, and you can edit the text.</p></li>
+    <li><h3>Download your document</h3><p>Save a PDF to share, a Word file to edit or Markdown for your notes.</p></li>
+  </ol>
+</section>
+
+<section class="features wrap" id="features">
+  <h2>What survives the trip out of the chat</h2>
+  <div class="proof">
+    <figure class="wide">
+      <div>{{img proof/maths.webp | Typeset equations from an exported page: a Gaussian integral and a matrix product | (max-width: 720px) 88vw, 700px}}</div>
+      <figcaption><h3>Equations, properly typeset</h3><p>LaTeX becomes real mathematics: fractions, roots, sums and matrices. In Word they are native equations you can click into and change.</p></figcaption>
+    </figure>
+    <figure>
+      <div>{{img proof/code.webp | A Python code block from an exported page, with coloured syntax | (max-width: 720px) 88vw, 560px}}</div>
+      <figcaption><h3>Code with its colours</h3><p>Code blocks keep their language, indentation and syntax highlighting. Long lines wrap, never run off the page.</p></figcaption>
+    </figure>
+    <figure>
+      <div>{{img proof/table.webp | A table and a nested list from an exported page | (max-width: 720px) 88vw, 560px}}</div>
+      <figcaption><h3>Tables, pictures and nested lists</h3><p>Column headings repeat when a table runs onto the next page. Pictures keep their proportions.</p></figcaption>
+    </figure>
+    <div class="facts">
+      <div><h3>PDFs made like books</h3><p>Selectable text, embedded fonts, working links, bookmarks and page numbers. Headings stay with the text they introduce.</p></div>
+      <div><h3>Word files you can really edit</h3><p>True headings, lists, tables and styles, not a picture of a page. Change a style once and the whole document follows.</p></div>
+      <div><h3>Made on your own device</h3><p>Once a conversation is imported, building the document needs no server.</p></div>
+    </div>
+  </div>
+</section>
+
+{{uses}}
+
+<section class="privacy" id="privacy">
+  <div class="wrap">
+    <h2>Your documents are made on your device, not on ours</h2>
+    <dl>
+      <div><dt>Text you paste and files you choose</dt><dd>Stay in your browser. They are never sent to us.</dd></div>
+      <div><dt>A share link</dt><dd>Our server fetches the public page from ChatGPT or Gemini, because they do not let other sites read it directly. The conversation passes through to your browser and is not stored.</dd></div>
+      <div><dt>Pictures in a conversation</dt><dd>Your browser loads them from where they are hosted. If that site refuses, our server fetches the picture and passes it on, also without storing it.</dd></div>
+      <div><dt>The finished PDF, Word or Markdown file</dt><dd>Built in your browser and saved straight to your device. We never receive it.</dd></div>
+    </dl>
+  </div>
+</section>
+
+<section class="faq wrap" id="faq">
+  <h2>Questions</h2>
+  <div>
+    <details><summary>Is Exportly free?</summary><p>Yes. There is nothing to pay and no account to make.</p></details>
+    <details><summary>Does it work with Claude and Gemini?</summary><p>Yes. Gemini works with share links and pasted text. Claude works with pasted text and the file from its data export, but not with links, because Claude does not let other sites read them. <a href="/ai-to-pdf">See what works for each assistant</a>. ChatGPT works with links, text and its data export.</p></details>
+    <details><summary>Can I put several conversations in one document?</summary><p>Yes. After importing one, choose Add another conversation. You can change the order and remove them again. An answer that is in two of them appears once, and Exportly tells you. A data export lets you choose several at once.</p></details>
+    <details><summary>Which links can I use?</summary><p>Public links from ChatGPT (chatgpt.com/share/ or chatgpt.com/s/) and Gemini (gemini.google.com/share/ or share.gemini.google/). The address of a conversation in your own account (chatgpt.com/c/ or gemini.google.com/app/) is private, and Exportly cannot open it. Choose Share there to get a public link, or paste the text.</p></details>
+    <details><summary>What can I export to?</summary><p>PDF, Word (.docx) and Markdown. All six styles work for <a href="/chatgpt-to-pdf">PDF</a> and <a href="/chatgpt-to-word">Word</a>. Markdown is plain text, so it has no style.</p></details>
+    <details><summary>What do the document types do?</summary><p>They put your conversation in the order a study note, report or guide usually has, and leave out the chat labels. This follows fixed rules in your browser; no AI rewrites your text. If your conversation has no conclusion or references, the document has none either, and Exportly tells you.</p></details>
+    <details><summary>Can I change the text before I export?</summary><p>Yes. Choose Edit document to change headings, text and tables, or to move, leave out and add sections. The pages beside it update as you type, and Revert to original brings everything back.</p></details>
+    <details><summary>Does Exportly add anything to my document?</summary><p>PDFs have a small “Made with Exportly” line with a link in the footer of each page, beside the page number. There is no watermark, and Word and Markdown files have no such line.</p></details>
+    <details><summary>Is my conversation stored?</summary><p>No. Pasted text stays in your browser. A share link is read through our server, which passes the conversation on without keeping it. Anyone with a share link can open it, so delete the link in ChatGPT when you no longer need it.</p></details>
+    <details><summary>Is there a limit?</summary><p>A conversation can have up to 3 million characters and 80 pictures of up to 8 MB each. If something is left out, the document says so where it was.</p></details>
+    <details><summary>Why did my import fail?</summary><p>Usually the link was deleted, is private, or was copied in part. ChatGPT and Gemini also turn away some requests for a while. Try again in a few minutes, or switch to Pasted text and use the copy button under the answer.</p></details>
+    <details><summary>Why is a picture missing?</summary><p>Shared links do not give access to pictures that were uploaded or generated in the chat. The document marks the place where each one was.</p></details>
+  </div>
+</section>

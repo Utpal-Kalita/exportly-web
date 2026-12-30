@@ -45,16 +45,13 @@ for (const [id, sheets] of Object.entries(FAMILIES)) {
 }
 writeFileSync(join(out, 'fonts.css'), css);
 
-// the site's own face, WOFF2
+// the site's own face, WOFF2; site.css has its @font-face rules
 const site = join(root, 'public/assets/site');
 mkdirSync(site, { recursive: true });
-let siteCss = '';
 for (const weight of [400, 500, 600]) {
   const file = `instrument-sans-latin-${weight}-normal.woff2`;
   copyFileSync(join(modules, '@fontsource/instrument-sans/files', file), join(site, file));
-  siteCss += `@font-face{font-family:"Instrument Sans";font-weight:${weight};font-display:swap;src:url(${file})format("woff2")}\n`;
 }
-writeFileSync(join(site, 'font.css'), siteCss);
 copyFileSync(join(modules, '@fontsource/instrument-sans/LICENSE'), join(site, 'OFL.txt'));
 
 // whole static files for embedding in Word documents

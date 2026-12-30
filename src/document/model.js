@@ -7,6 +7,7 @@
  * `source` may be several lines, one for each conversation.
  * Blocks and inline tokens are described in markdown.js and inline.js.
  * `images` maps an image's src to { bytes, type, width, height } or { error }. */
+import { count } from '../count.js';
 import { parseMarkdown, parseTyped } from './markdown.js';
 import { mathWidth, readMath } from './math.js';
 import { THEMES } from './themes.js';
@@ -32,7 +33,7 @@ export function buildModel({ title, source, messages, exportedAt = new Date(), i
   return model;
 }
 
-export const count = (n, noun) => `${n} ${noun}${n === 1 ? '' : 's'}`;
+export { count };
 
 /* Calls fn for every block and every inline token. */
 export function visit(model, fn) {

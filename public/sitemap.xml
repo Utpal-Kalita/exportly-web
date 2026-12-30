@@ -1,6 +1,22 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://exportly.pages.dev/</loc></url>
+  <url><loc>https://exportly.pages.dev/chatgpt-to-pdf</loc></url>
+  <url><loc>https://exportly.pages.dev/chatgpt-to-word</loc></url>
+  <url><loc>https://exportly.pages.dev/ai-to-pdf</loc></url>
+  <url><loc>https://exportly.pages.dev/ai-study-notes</loc></url>
+  <url><loc>https://exportly.pages.dev/ai-document-generator</loc></url>
+  <url><loc>https://exportly.pages.dev/chatgpt-to-ebook</loc></url>
+  <url><loc>https://exportly.pages.dev/guides</loc></url>
+  <url><loc>https://exportly.pages.dev/guides/save-chatgpt-conversation-as-pdf</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/guides/export-chatgpt-answers-to-word</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/guides/chatgpt-answers-into-study-notes</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/guides/chatgpt-conversation-to-ebook</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/guides/save-ai-conversations</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/guides/organise-ai-research-notes</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/guides/export-equations-from-chatgpt</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/guides/ai-conversations-to-reports</loc><lastmod>2026-12-30</lastmod></url>
+  <url><loc>https://exportly.pages.dev/contact</loc></url>
   <url><loc>https://exportly.pages.dev/privacy</loc></url>
   <url><loc>https://exportly.pages.dev/terms</loc></url>
 </urlset>

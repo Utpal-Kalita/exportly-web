@@ -174,3 +174,40 @@ test('pages keep their status and say who may frame them', async () => {
     assert.equal(response.headers.get('content-type'), 'text/html');
   }
 });
+
+test('files that never change are kept by the browser, pages are not', async () => {
+  const env = { ASSETS: { fetch: async () => new Response('x', { headers: { 'cache-control': 'public, max-age=0, must-revalidate' } }) } };
+  const kept = async (path) => Number(/max-age=(\d+)/.exec((await worker.fetch(new Request(`https://x${path}`), env)).headers.get('cache-control'))[1]);
+  assert.equal(await kept('/assets/app/chunk-7YFXYAXG.js'), 31536000);
+  assert.equal(await kept('/assets/site/styles/minimal.webp'), 86400);
+  for (const path of ['/', '/chatgpt-to-pdf', '/assets/app/app.js', '/assets/site/site.css', '/sitemap.xml']) assert.equal(await kept(path), 0, path);
+});
+
+test('the contact form sends one email, and says so when it cannot', async () => {
+  const real = globalThis.fetch;
+  const sent = [];
+  let status = 200;
+  globalThis.fetch = async (url, options) => { sent.push({ url, ...options, body: JSON.parse(options.body) }); return new Response('{}', { status }); };
+  const write = async (body, env = { RESEND_API_KEY: 'key' }) => {
+    const response = await worker.fetch(new Request('https://x/api/feedback', { method: 'POST', body: JSON.stringify(body) }), env);
+    return [response.status, await response.json()];
+  };
+  try {
+    assert.deepEqual(await write({ topic: 'problem', message: ' It broke. ', email: 'a@example.com' }), [200, { sent: true }]);
+    assert.equal(sent[0].url, 'https://api.resend.com/emails');
+    assert.equal(sent[0].body.subject, 'Exportly: Problem');
+    assert.equal(sent[0].body.reply_to, 'a@example.com');
+    assert.match(sent[0].body.text, /^It broke\./);
+    await write({ topic: 'constructor', message: 'x' });
+    assert.equal(sent[1].body.subject, 'Exportly: Feedback');
+    assert.ok(!('reply_to' in sent[1].body));
+    for (const bad of [{}, { message: '  ' }, { message: 'x'.repeat(2001) }, { message: 'x', email: 'a@b.com\nBcc: c@d.com' }, { message: 'x', email: 'nobody' }, { message: ['x'] }]) assert.equal((await write(bad))[0], 400, JSON.stringify(bad).slice(0, 60));
+    assert.deepEqual(await write({ message: 'buy', website: 'spam.example' }), [200, { sent: true }]);
+    assert.equal(sent.length, 2);
+    assert.equal((await write({ message: 'x' }, {}))[0], 503);
+    status = 403;
+    const [code, { error }] = await write({ message: 'x' });
+    assert.equal(code, 502);
+    assert.doesNotMatch(error, /key|resend/i);
+  } finally { globalThis.fetch = real; }
+});

@@ -25,8 +25,9 @@ pasted text ─────────┴─ conversation ─ document model �
 ## Layout
 
 ```
-public/index.html            the page and the tool
-public/404.html, robots.txt, sitemap.xml   update the last one with a new page
+site/                        the text of every page: home, one page per use (landing.mjs), guides (guides.mjs)
+site/config.mjs              address of the site, redirects, search engine codes, analytics
+public/*.html, sitemap.xml, robots.txt, site.webmanifest   generated from site/; do not edit
 public/_worker.js            generated from functions/
 public/assets/app/           generated from src/
 public/assets/doc/           document fonts and KaTeX (see the licences there)
@@ -54,10 +55,10 @@ Node 22.
 ```
 npm install
 npm start            # http://127.0.0.1:8788
-npm run build        # rebuild public/_worker.js and public/assets/app; commit them
+npm run build        # rebuild the pages, public/_worker.js and public/assets/app; commit them
 npm test             # fails if the build is out of date; browser tests need Playwright
 node tools/sample.mjs          # regenerate samples/ (Playwright)
-node tools/build-pictures.mjs  # regenerate the page's pictures from real exports (Playwright)
+node tools/build-pictures.mjs  # regenerate the page's pictures from real exports (Playwright, LibreOffice, pdftoppm)
 ```
 
 After a change to a style or a renderer, regenerate the samples and the pictures, and look at them.
@@ -93,6 +94,47 @@ The readers for the data exports follow published descriptions of the formats. T
 - In a PDF, scripts whose letters join or stack (Arabic, Hindi, Thai) are drawn as sharp pictures with selectable text beneath.
 - Word paginates by itself, so page breaks can differ slightly from the PDF.
 - Exporting needs a current browser (`CompressionStream`). Tested in Chromium only.
+
+## Contact form
+
+`/contact` posts to `/api/feedback`, which emails the message to `CONTACT` in `site/config.mjs` through [Resend](https://resend.com). Nothing is stored. To switch it on:
+
+1. Make a free Resend account **with the address in `CONTACT`**. Without a domain of your own, Resend only delivers to the address of the account.
+2. Create an API key with sending access only.
+3. `npx wrangler pages secret put RESEND_API_KEY --project-name exportly`, paste the key, and deploy again.
+
+Until then, or when Resend fails, the form offers an email with the text filled in.
+
+## Search engines
+
+A page for a use belongs in `site/landing.mjs`, a guide in `site/guides.mjs`. The build adds titles, canonical addresses, previews for shared links, structured data, the sitemap and links between pages; the tests check them. After adding one, run `node tools/build-pictures.mjs` for its preview picture. When the text of a guide changes, change its `updated` date too.
+
+Only write a page that answers something the others do not. A synonym gets a redirect in `site/config.mjs` (`/chatgpt-to-docx`), not a page of its own: Google treats near-identical pages for similar searches as spam.
+
+Structured data says only what the page shows. There are no ratings, because there are none to show, and no `FAQPage`, because Google no longer uses it.
+
+### Assistants and agents
+
+All generated from `site/agents.mjs` and the pages themselves:
+
+- `/llms.txt`: what Exportly does, with links to every page as Markdown. Each page also exists as `.md`, or for a request with `Accept: text/markdown`.
+- `/skill.md`: when and how an agent should use Exportly. `/.well-known/ai-catalog.json` points to it (Agentic Resource Discovery, a draft).
+- `/#link=<share link>` on the home page and every use page opens it with the link filled in. The visitor starts the import.
+- `src/agent.js`: the tools `import_conversation` and `export_document` for agents in the browser (WebMCP). This is a draft too: Chromium 159 has `document.modelContext` behind a flag, and the specification has moved on to `window.toolManager`. Follow it when browsers do.
+
+`robots.txt` allows every crawler, those of AI companies included. Conversations are never on the site, so none can be read.
+
+### After the first deployment
+
+
+1. **Google Search Console**: add the site as a *URL prefix* property, choose *HTML tag*, put the code in `VERIFY.google`, build, deploy, verify. A `pages.dev` address has no DNS of its own, so the *Domain* property needs a custom domain.
+2. Submit `sitemap.xml` under Sitemaps. Check `/`, `/chatgpt-to-pdf` and one guide with URL Inspection and request indexing.
+3. **Bing Webmaster Tools**: import the site from Search Console, or use `VERIFY.bing`.
+4. Optional: put a Cloudflare Web Analytics token in `ANALYTICS`. It counts page views and loading times without cookies. The build then also changes the security policy and the privacy policy. Do not switch it on in the Cloudflare dashboard as well: the script would be blocked, and the privacy policy would be wrong.
+
+Watch each month: indexed pages and the reasons for the others; impressions, clicks, click rate and position by page and by search; Core Web Vitals; pages that get impressions but few clicks (title and description), and searches no page answers yet.
+
+With a custom domain, change `ORIGIN`, build, and redirect the `pages.dev` address to it.
 
 ## Deploy
 

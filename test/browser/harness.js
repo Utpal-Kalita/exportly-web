@@ -34,7 +34,7 @@ window.exportOne = async (conversation, themeId, formatId, setup = {}) => {
   let result;
   if (formatId === 'webp') {
     const canvas = document.createElement('canvas');
-    paintPage(canvas, model, laid, setup.page || 0, 720);
+    await paintPage(canvas, model, laid, setup.page || 0, setup.width || 720);
     result = { blob: await new Promise((resolve) => { canvas.toBlob(resolve, 'image/webp', 0.86); }) };
   } else if (formatId === 'crop') {
     const scale = 2.6;

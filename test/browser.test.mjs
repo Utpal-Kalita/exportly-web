@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { inflateRawSync, inflateSync } from 'node:zlib';
 import { PURPOSES } from '../src/document/purposes.js';
+import { LANDING } from '../site/landing.mjs';
 import { THEMES } from '../src/document/themes.js';
 import { exportAll } from '../tools/sample.mjs';
 import { serve } from '../tools/serve.mjs';
@@ -414,6 +415,102 @@ test('browser', options, async (t) => {
       await page.waitForSelector('#about:visible');
       assert.equal(await page.inputValue('[name=style-gallery]:checked'), 'aesthetic');
       await context.close();
+    }),
+    t.test('every landing page has the working tool, set up for its subject', async () => {
+      const context = await browser.newContext({ reducedMotion: 'reduce', acceptDownloads: true });
+      await Promise.all(LANDING.map(async ({ path, preset }) => {
+        const page = await newPage(context);
+        const problems = [];
+        page.on('pageerror', (err) => problems.push(String(err)));
+        page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()); });
+        const heavy = [];
+        page.on('request', (request) => { if (/engine-|assets\/doc\//.test(request.url())) heavy.push(request.url()); });
+        await page.goto(`http://127.0.0.1:8795${path}`, { waitUntil: 'networkidle' });
+        assert.deepEqual(heavy, [], `${path}: the heavy part waits`);
+        await page.click('#sample');
+        await page.waitForSelector('.workspace:not([hidden])');
+        assert.equal(await page.inputValue('[name=style-work]:checked'), preset.style);
+        assert.equal(await page.inputValue('[name=type]:checked'), preset.purpose || 'original');
+        await page.click('#export');
+        await page.waitForSelector('#done:not([hidden])');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        assert.ok(download.suggestedFilename().endsWith(`.${preset.format}`), path);
+        await page.click('#restart');
+        await page.waitForSelector('#about:visible');
+        assert.deepEqual(problems, [], path);
+        await page.close();
+      }));
+      await context.close();
+    }),
+    t.test('the sample on the home page follows the style and shows its other pages when read', async () => {
+      const page = await newPage(browser);
+      await page.goto('http://127.0.0.1:8795/');
+      await page.check('[name=style-gallery][value=academic]', { force: true });
+      assert.match(await page.getAttribute('#sample-viewer img', 'src'), /academic/);
+      assert.equal(await page.textContent('#style-name'), 'Academic');
+      await page.locator('#sample-viewer').evaluate((viewer) => { viewer.scrollTop = 40; });
+      await page.waitForSelector('#sample-viewer .sheet:nth-child(2) canvas', { state: 'attached' });
+      await page.close();
+    }),
+    t.test('a link from an assistant fills in the share link and waits for the visitor', async () => {
+      const page = await newPage(browser);
+      const asked = [];
+      page.on('request', (request) => { if (request.url().includes('/api/')) asked.push(request.url()); });
+      const share = 'https://chatgpt.com/share/0f9d2c1e-0000-4000-8000-000000000000';
+      await page.goto(`http://127.0.0.1:8795/chatgpt-to-word#link=${encodeURIComponent(share)}`);
+      await page.waitForFunction(() => document.getElementById('url').value);
+      assert.equal(await page.inputValue('#url'), share);
+      assert.match(await page.textContent('#status'), /Check the link/);
+      assert.equal(new URL(page.url()).hash, '');
+      await page.goto('http://127.0.0.1:8795/#link=javascript:alert(1)');
+      await page.waitForSelector('#status[data-kind=error]');
+      assert.deepEqual(asked, []);
+      await page.close();
+    }),
+    t.test('an agent in the browser can import text and export a file', async () => {
+      const agentic = await chromium.launch({ args: ['--enable-features=WebMCP,WebMCPTesting'] });
+      try {
+        const page = await agentic.newPage();
+        page.setDefaultTimeout(10000);
+        await page.addInitScript(() => {
+          const context = document.modelContext;
+          if (!context) return;
+          window.tools = {};
+          const register = context.registerTool.bind(context);
+          context.registerTool = async (tool) => { await register(tool); window.tools[tool.name] = tool; }; // only what the browser has accepted
+        });
+        await page.goto('http://127.0.0.1:8795/');
+        await page.waitForFunction(() => window.tools && Object.keys(window.tools).length === 2);
+        const call = (name, input) => page.evaluate(([tool, given]) => window.tools[tool].execute(given).then((text) => ({ text }), (err) => ({ error: err.message })), [name, input]);
+        assert.match((await call('export_document', { format: 'pdf' })).error, /import_conversation first/);
+        assert.match((await call('import_conversation', { link: 'https://example.com/x' })).error, /./);
+        assert.match((await call('import_conversation', { text: 'You:\nWhat is 2 + 2?\n\nAssistant:\n# Sums\n\nIt is $4$.' })).text, /^Opened “Sums” with 2 messages/);
+        assert.match((await call('export_document', { format: 'exe' })).error, /does not exist/);
+        const [download, done] = await Promise.all([page.waitForEvent('download'), call('export_document', { format: 'docx', style: 'academic', type: 'study' })]);
+        assert.match(download.suggestedFilename(), /\.docx$/);
+        assert.match(done.text, /^Saved .+\.docx/);
+        assert.equal(await page.inputValue('[name=style-work]:checked'), 'academic');
+      } finally { await agentic.close(); }
+    }),
+    t.test('the contact form sends a message, or offers an email with the same text', async () => {
+      const page = await newPage(browser);
+      await page.goto('http://127.0.0.1:8795/contact?topic=problem');
+      await page.waitForFunction(() => document.getElementById('topic').value === 'problem');
+      await page.click('#contact-form button');
+      await page.waitForSelector('#contact-status[data-kind=error]');
+      await page.fill('#message', 'Tables & "quotes"\nbroke');
+      await page.click('#contact-form button'); // the test server has no key
+      const link = await page.getAttribute('#contact-status a', 'href');
+      assert.equal(new URL(link).searchParams.get('body'), 'Tables & "quotes"\nbroke');
+      assert.equal(await page.inputValue('#message'), 'Tables & "quotes"\nbroke', 'nothing is lost');
+      let body;
+      await page.route('**/api/feedback', (route) => { body = route.request().postDataJSON(); return route.fulfill({ json: { sent: true } }); });
+      await page.fill('#email', 'a@example.com');
+      await page.click('#contact-form button');
+      await page.waitForSelector('#contact-status[data-kind=done]');
+      assert.deepEqual(body, { topic: 'problem', message: 'Tables & "quotes"\nbroke', email: 'a@example.com', website: '' });
+      assert.equal(await page.inputValue('#message'), '');
+      await page.close();
     })
   ]);
 });
