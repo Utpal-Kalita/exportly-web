@@ -79,7 +79,7 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
       item = { src: block.src, name: `image${media.length + 1}.${extension}`, extension, bytes: found.bytes };
       media.push(item);
     }
-    const scale = Math.min(0.75, room / found.width, (page.height - page.top - page.bottom - 90) / found.height, !theme.pictures && /#photo$/.test(block.src) ? 190 / found.height : Infinity); // 96 dpi to points
+    const scale = Math.min(block.width ? Infinity : 0.75, room / found.width, (page.height - page.top - page.bottom - 90) / found.height, !block.width && !theme.pictures && /#photo$/.test(block.src) ? 190 / found.height : Infinity); // 96 dpi to points
     const cx = Math.max(1, emu(found.width * scale));
     const cy = Math.max(1, emu(found.height * scale));
     const n = (picture.count = (picture.count || 0) + 1);
@@ -99,7 +99,7 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
   const AFTER = '<w:p><w:pPr><w:pStyle w:val="AfterTable"/></w:pPr></w:p>';
   const room = (context) => context.room || page.content;
   /* context: { left, room, quote, note, question, list } describes where a block sits */
-  const paragraph = (content, context, { style, newPage, number, rtl, keepNext, border = '', shade, right = context.question ? context.question.right : 0, centre, tight, first, close } = {}) => {
+  const paragraph = (content, context, { style, newPage, number, rtl, keepNext, border = '', shade, right = context.question ? context.question.right : 0, align, tight, first, close } = {}) => {
     const left = context.left || 0;
     const quote = context.quote && !border ? `<w:pBdr><w:left w:val="single" w:sz="18" w:space="9" w:color="${soft}"/></w:pBdr>` : '';
     const panel = context.question && !border ? context.question.border : '';
@@ -108,7 +108,7 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
       `${number ? `<w:numPr><w:ilvl w:val="${number.level}"/><w:numId w:val="${number.id}"/></w:numPr>` : ''}${border || quote || panel}` +
       `${fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${fill}"/>` : ''}${rtl ? '<w:bidi/>' : ''}` +
       `${tight || first || close ? `<w:spacing${first ? ` w:before="${tw(3)}"` : ''}${tight || close ? ` w:after="${close ? 0 : tw(3.5)}"` : ''}/>` : ''}` +
-      `${number ? `<w:ind w:left="${tw(left)}" w:hanging="${tw(LIST_STEP - 3)}"/>` : left || right ? `<w:ind w:left="${tw(left)}" w:right="${tw(right)}"/>` : ''}${centre ? '<w:jc w:val="center"/>' : ''}`;
+      `${number ? `<w:ind w:left="${tw(left)}" w:hanging="${tw(LIST_STEP - 3)}"/>` : left || right ? `<w:ind w:left="${tw(left)}" w:right="${tw(right)}"/>` : ''}${align ? `<w:jc w:val="${align}"/>` : ''}`;
     return `<w:p>${properties ? `<w:pPr>${properties}</w:pPr>` : ''}${content}</w:p>`;
   };
   const panelBorder = (colour) => `<w:pBdr>${['top', 'left', 'bottom', 'right'].map((side) => `<w:${side} w:val="single" w:sz="4" w:space="${side === 'top' || side === 'bottom' ? 5 : 8}" w:color="${colour}"/>`).join('')}</w:pBdr>`;
@@ -142,7 +142,7 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
     math: (block, context) => {
       const { tree } = readMath(block.tex, true);
       if (!tree) return RENDER.code({ lang: '', text: block.tex }, context);
-      return paragraph(`<m:oMathPara><m:oMathParaPr><m:jc m:val="center"/></m:oMathParaPr>${toOmml(tree)}</m:oMathPara>`, context, { style: 'Equation', centre: true });
+      return paragraph(`<m:oMathPara><m:oMathParaPr><m:jc m:val="center"/></m:oMathParaPr>${toOmml(tree)}</m:oMathPara>`, context, { style: 'Equation', align: 'center' });
     },
     code: (block, context) => {
       const panel = context.question && context.question.fill;
@@ -173,14 +173,14 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
     quote: (block, context) => (theme.note && !context.note && !context.question ? note(block, context) : blocks(block.blocks, { ...context, quote: true, left: (context.left || 0) + 14 })),
     rule: (block, context) => paragraph('', theme.band ? { ...context, left: (page.content - 54) / 2 } : context, { style: 'Rule', ...(theme.band ? { right: (page.content - 54) / 2 } : {}), border: `<w:pBdr><w:bottom w:val="single" w:sz="${theme.band ? 24 : 4}" w:space="1" w:color="${theme.band || line}"/></w:pBdr>` }),
     image: (block, context) => {
-      const xml = picture(block, (room(context) - (context.left || 0)) * pictureShare(theme, block.src));
+      const xml = picture(block, (room(context) - (context.left || 0)) * (block.width ? block.width / 100 : pictureShare(theme, block.src)));
       if (!xml) {
         const href = safeHref(block.src);
         const text = run(missing(block)) + (href ? run(' ') + inline([{ text: href, href }]) : '');
         const border = `<w:pBdr>${['top', 'left', 'bottom', 'right'].map((side) => `<w:${side} w:val="dashed" w:sz="6" w:space="5" w:color="${soft}"/>`).join('')}</w:pBdr>`;
         return paragraph(text, { ...context, left: (context.left || 0) + 6 }, { style: 'MissingImage', border, right: 6 });
       }
-      return paragraph(xml, context, { style: 'Figure', keepNext: Boolean(block.alt) }) + (block.alt ? paragraph(run(block.alt), context, { style: 'Caption' }) : '');
+      return paragraph(xml, context, { style: 'Figure', align: block.align, keepNext: Boolean(block.alt) }) + (block.alt ? paragraph(run(block.alt), context, { style: 'Caption', align: block.align }) : '');
     },
     table: (block, context) => {
       const left = context.left || 0;

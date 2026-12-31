@@ -42,6 +42,13 @@ test('every page has its own title, description and address, of a useful length'
   assert.match(all['404.html'], /<meta name="robots" content="noindex">/);
 });
 
+test('no page uses an id twice', () => {
+  for (const [name, page] of html) {
+    const ids = [...page.matchAll(/\sid="([^"]+)"/g)].map((match) => match[1]);
+    assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], name);
+  }
+});
+
 test('headings do not skip a level, and pictures have a size and a description', () => {
   for (const [name, page] of html) {
     const body = page.slice(page.indexOf('<main'), page.indexOf('</main>')).replace(/<section class="workspace"[\s\S]*?<\/section>/, '');

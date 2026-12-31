@@ -7,7 +7,7 @@ import { paginate, readLayout } from './pdf-layout.js';
 
 const PT = 0.75; // CSS pixels to points
 
-/* -> { doc, pages, headings, dispose }. The browser typesets the document in a frame that
+/* -> { doc, pages, areas, headings, dispose }. The browser typesets the document in a frame that
  * cannot run scripts; the frame stays until dispose() because its fonts and pictures are drawn from. */
 export async function layOut(model) {
   const frame = document.createElement('iframe');
@@ -94,8 +94,22 @@ function placePages(model, doc) {
     const index = Math.max(0, sheets.findIndex((sheet) => heading.top < sheet.end));
     return { level: heading.level, text: heading.text, entry: heading.entry, page: index, top: page.top + (heading.top - sheets[index].start) * PT };
   });
+  /* Where each part of the draft is, page by page: what the page editor puts its handles on. */
+  const origin = doc.body.getBoundingClientRect().top;
+  const parts = [...doc.querySelectorAll('[data-block]')].map((element) => ({ element, box: element.getBoundingClientRect() })).filter(({ box }) => box.height);
+  const areas = sheets.map((sheet) => {
+    const start = sheet.start - (sheet.table ? sheet.table.height : 0);
+    return parts.flatMap(({ element, box }) => {
+      const [from, to] = [box.top - origin, box.bottom - origin];
+      const top = Math.max(from, sheet.start);
+      const bottom = Math.min(to, sheet.end);
+      if (bottom - top < 1) return [];
+      const { block: id, part, parts: count } = element.dataset;
+      return [{ id, part: Number(part), parts: Number(count), starts: from >= sheet.start - 1, ends: to <= sheet.end + 1, x: box.left * PT, width: box.width * PT, top: page.top + (top - start) * PT, bottom: page.top + (bottom - start) * PT }];
+    });
+  });
   const placed = new Set(pages.flat().map(({ item }) => item));
-  return { pages, headings, band, lost: layout.items.filter((item) => !['box', 'link'].includes(item.type) && !placed.has(item)).length };
+  return { pages, areas, headings, band, lost: layout.items.filter((item) => !['box', 'link'].includes(item.type) && !placed.has(item)).length };
 }
 
 /* Draws one page onto a canvas, `width` device pixels wide. */

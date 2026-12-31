@@ -26,10 +26,10 @@ Turn conversations and Markdown into files you can share, print or edit.
 
 Join, split and shrink PDF files, or make one from pictures.
 
-- [PDF merger](https://exportly.pages.dev/pdf-merger) *New*: Several PDF files in one, in your order
-- [PDF splitter](https://exportly.pages.dev/pdf-splitter) *New*: Take pages out, or cut a PDF into parts
-- [PDF compressor](https://exportly.pages.dev/pdf-compressor) *New*: A smaller PDF for email and uploads
-- [Images to PDF](https://exportly.pages.dev/images-to-pdf) *New*: Photos and scans as the pages of one PDF
+- [PDF merger](https://exportly.pages.dev/pdf-merger): Several PDF files in one, in your order
+- [PDF splitter](https://exportly.pages.dev/pdf-splitter): Take pages out, or cut a PDF into parts
+- [PDF compressor](https://exportly.pages.dev/pdf-compressor): A smaller PDF for email and uploads
+- [Images to PDF](https://exportly.pages.dev/images-to-pdf): Photos and scans as the pages of one PDF
 
 ## AI and study
 

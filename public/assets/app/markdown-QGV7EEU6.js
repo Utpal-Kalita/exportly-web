@@ -1,0 +1,9 @@
+import{c as m,d as h,f as d}from"./chunk-NVDI6DQD.js";import"./chunk-OS3CPLZ5.js";import{e as l}from"./chunk-DI3LOQIE.js";import{e as f}from"./chunk-SMWEY2RE.js";import"./chunk-R56XCIYG.js";import"./chunk-SQE76S5B.js";function x(i){let s=i.trim().split(`
+`);if(s.length===1)return"> **You:** "+s[0];let a=null;return["> **You:**",">",...s.map((t,e)=>{let n=t.match(/^\s*(`{3,}|~{3,})/),o=!!(a||n);a?l(t,a)&&(a=null):n&&(a=n[1]);let c=!o&&t.trim()&&(s[e+1]||"").trim();return("> "+(o?t:t.trimEnd())+(c?"  ":"")).replace(/^> $/,">")})].join(`
+`)}function b(i){let s=new Set;if(m(i,({type:t,src:e,width:n,align:o})=>{t==="image"&&(n||o||e.startsWith("picture:"))&&s.add(e)}),!s.size)return i.messages;let a=t=>{let e="";for(let n=0;n<t.length;n+=32766)e+=btoa(String.fromCharCode(...t.subarray(n,n+32766)));return e},p=t=>{let e=t.startsWith("picture:")&&i.images.get(t);return e&&e.bytes?`data:${e.type};base64,${a(e.bytes)}`:t};return i.messages.map(t=>t.role==="user"?t:{...t,text:[...s].filter(e=>!e.startsWith("chart:")).reduce((e,n)=>e.split(`](${n})`).map((o,c)=>c?o.replace(/^\{(?:width=\d+%|\.left|\.right| )+\}/,""):o).join(`](${p(n)})`),t.text)})}function T(i){let{title:s,source:a,exportedAt:p,options:t,kind:e}=i,n=b(i),o=[...new Set(i.turns.filter(({role:r})=>r==="assistant").map(({name:r})=>r))].filter(r=>/^(?:ChatGPT|Claude|Gemini)$/.test(r)),c=p.toISOString().replace("T"," ").slice(0,16)+" UTC",u=[`# ${s}`,"",`_Exported ${e||!o.length?"":`from ${o.join(", ")} `}on ${c}${t.source?` · ${a.replace(/\n/g,", ")}`:""}_`,""];if(t.contents){let r=h(i);r.length&&u.push("**Contents**","",...r.map(({block:$,depth:g})=>`${"  ".repeat(g)}- ${d($.inline)}`),"")}return e?[...u,n.map(r=>f(r.text.trim())).join(`
+
+`)].join(`
+`).trim()+`
+`:(n.forEach(r=>{if(r.role==="part"){u.push(r.text.trim(),"");return}r.role==="user"?u.push(x(r.text)):u.push(f(r.text.trim())),u.push("","---","")}),u.join(`
+`).trim()+`
+`)}export{T as renderMarkdown};

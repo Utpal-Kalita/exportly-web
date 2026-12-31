@@ -10,6 +10,7 @@ export const MARGINS = { narrow: ['Narrow', 0.68], normal: ['Normal', 1], wide: 
 /* How much of the text's width a picture may take. auto: web pictures ChatGPT added stay modest, others may fill it.
  * No picture is enlarged beyond its own size. Charts keep enough width for their words. */
 export const PICTURES = { auto: ['Automatic', null], small: ['Small', 0.4], medium: ['Medium', 0.65], large: ['Full width', 1] };
+/* A picture with a width of its own (inline.js) keeps it: it may also be enlarged. */
 export const pictureShare = (theme, src) => (theme.pictures ? Math.max(theme.pictures, src.startsWith('chart:') ? 0.65 : 0) : 1);
 
 /* paper and font: 'style' keeps what the style has. cover, contents and breaks: null follows the document type.

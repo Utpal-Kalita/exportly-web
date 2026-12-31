@@ -179,7 +179,10 @@ test('browser', options, async (t) => {
       assert.match(await page.textContent('#notices'), /revision summary/);
       assert.match((await exported()).toString(), /# Revision summary/);
 
-      await page.click('#edit');
+      const list = async () => { await page.click('#edit'); await page.click('#more-menu summary'); await page.click('#edit-as'); };
+      const done = () => page.click('#edit-done');
+      const fields = () => page.$$eval('#editor textarea', (areas) => areas.map((entry) => entry.value));
+      await list();
       const section = (name) => page.locator('.part', { has: page.getByRole('checkbox', { name: `Include “${name}”` }) });
       await page.locator('#editor input.heading').first().fill('The basic rule');
       await section('What changes the result').getByRole('button', { name: 'Move up' }).click();
@@ -189,7 +192,7 @@ test('browser', options, async (t) => {
       await page.locator('.part-add').first().getByRole('button', { name: 'Add text' }).click();
       await page.keyboard.type('A line of my own.');
       await page.fill('#edit-title', 'Mine');
-      await page.click('#edit');
+      await done();
       const edited = (await exported()).toString();
       for (const part of [/^# Mine\n/, /\n# The basic rule\n/, /\nA line of my own\.\n/, /5 \\\| five/]) assert.match(edited, part);
       assert.doesNotMatch(edited, /Try it yourself|Revision summary/);
@@ -198,13 +201,18 @@ test('browser', options, async (t) => {
       assert.match(pdf, /A line of my own\./);
       assert.doesNotMatch(pdf, /Try it yourself/);
 
-      await page.click('#edit');
+      await list();
       await page.click('#undo');
-      assert.equal(await page.locator('#editor textarea').filter({ hasText: 'A line of my own.' }).count(), 0);
+      assert.equal(await page.inputValue('#edit-title'), 'How compound interest works', 'the title is undone too');
+      await page.click('#undo');
+      assert.ok(!(await fields()).includes('A line of my own.'));
+      await page.click('#redo');
+      assert.ok((await fields()).includes('A line of my own.'));
+      await page.click('#more-menu summary');
       await page.click('#revert');
       assert.ok(await section('Revision summary').isVisible());
       assert.ok(await page.isDisabled('#revert'));
-      await page.click('#edit');
+      await done();
       await page.click('#type-open');
       await page.locator('[name=type][value=original]').check({ force: true });
       await page.click('#type-close');
@@ -212,6 +220,191 @@ test('browser', options, async (t) => {
       const stamp = /on \d{4}.*UTC/;
       assert.equal((await exported()).toString().replace(stamp, ''), original.replace(stamp, ''), 'the original is untouched');
       assert.deepEqual(problems, []);
+      await context.close();
+    }),
+    t.test('text, tables, pictures and order are changed on the pages, and every format follows', async () => {
+      const context = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
+      const page = await newPage(context);
+      const problems = [];
+      page.on('pageerror', (err) => problems.push(err.message));
+      page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()); });
+      const outside = [];
+      page.on('request', (request) => { if (!/^(?:http:\/\/127\.0\.0\.1:8795\/|blob:|data:|about:)/.test(request.url()) || request.method() !== 'GET') outside.push(request.url()); });
+      await page.goto('http://127.0.0.1:8795/chatgpt-to-pdf');
+      await page.click('#tab-text');
+      await page.fill('#text', '# First\n\nAlpha text with $x^2$ in it.\n\n- one\n- two\n\n# Second\n\nBeta text.\n\n| A | B |\n|---|--:|\n| 1 | 2 |\n\n```js\nlet a = 1;\n```\n\nLast text.');
+      await page.click('#import');
+      await page.waitForSelector('.workspace:not([hidden])');
+      await page.click('#edit');
+      const area = (words) => page.locator(`#work-viewer .area[aria-label*="${words}"]`).first();
+      const frame = page.frameLocator('.typing[data-ready]');
+      const open = async (words) => { await area(words).click(); await page.waitForSelector('.typing[data-ready]'); };
+      const close = async (shown) => { await page.keyboard.press('Escape'); await page.waitForSelector('.typing', { state: 'detached' }); if (shown) await area(shown).waitFor(); };
+      const pick = async (words) => { await open(words); await close(); };
+
+      await open('Alpha');
+      await page.keyboard.press('Control+End');
+      await page.keyboard.type(' More *stars* ');
+      await page.keyboard.press('Control+b');
+      await page.keyboard.type('and bold');
+      assert.equal(await page.getAttribute('.tool[aria-label=Bold]', 'aria-pressed'), 'true');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Control+b');
+      await page.evaluate(() => { // what is pasted is words, not markup
+        const doc = document.querySelector('.typing').contentDocument;
+        const data = new DataTransfer();
+        data.setData('text/html', '<img src=x onerror="parent.hacked=1"><h1>Big</h1>');
+        data.setData('text/plain', 'Pasted <img src=x onerror=alert(1)>');
+        doc.querySelector('[contenteditable]').dispatchEvent(new (doc.defaultView.ClipboardEvent)('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+      });
+      await close('Pasted');
+      assert.equal(await page.evaluate(() => window.hacked), undefined);
+
+      await open('List: one');
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Tab');
+      await page.keyboard.type('under two');
+      await close('under two');
+
+      await open('Text: Last');
+      await page.keyboard.press('Control+a');
+      await page.click('.tool[aria-label=Link]');
+      await page.fill('.ask input', 'javascript:alert(1)');
+      await page.click('.ask .primary');
+      assert.match(await page.textContent('.ask p'), /not a web address/);
+      await page.fill('.ask input', 'example.org/page');
+      await page.click('.ask .primary');
+      await close('Last text');
+
+      await area('Table').click();
+      await frame.locator('td').first().click();
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('x | y');
+      await page.click('.tool[aria-label="Add a row"]');
+      await page.keyboard.type('new row');
+      await page.click('.tool[aria-label="Add a column"]');
+      await close('new row');
+
+      await open('let a');
+      await page.keyboard.press('Control+End');
+      await page.keyboard.press('Enter');
+      await page.keyboard.type('let b = `2`;');
+      await close('let b');
+
+      await open('Beta');
+      await page.selectOption('[aria-label="Kind of text"]', 'h2');
+      await area('Heading: Beta').waitFor();
+      await page.keyboard.press('Escape');
+      await open('Title');
+      await page.keyboard.press('Control+a');
+      await page.keyboard.type('My title');
+      await page.keyboard.press('Enter');
+      await area('Title: My title').waitFor();
+
+      // new text that gets no words is not left behind; new text with words is one step
+      const add = async (what) => { await page.click('#add-menu summary'); await page.click(`#add-items button:text-is("${what}")`); };
+      await pick('Heading: First');
+      await add('Text');
+      await page.waitForSelector('.typing[data-ready]');
+      await close();
+      await page.waitForFunction(() => !document.querySelector('.area[aria-label*="New text"]'));
+      await pick('Heading: First');
+      await add('Text');
+      await page.waitForSelector('.typing[data-ready]');
+      await page.keyboard.type('Brand new.');
+      await close('Brand new.');
+      await page.click('#undo');
+      await area('Brand new.').waitFor({ state: 'detached' });
+      assert.equal(await area('New text').count(), 0);
+      await page.click('#redo');
+      await area('Brand new.').waitFor();
+
+      // a picture from the device: added, made smaller by dragging, moved aside, with a caption
+      const png = await page.evaluate(() => { const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 300 }); const c = canvas.getContext('2d'); c.fillStyle = '#c33'; c.fillRect(0, 0, 600, 300); return canvas.toDataURL('image/png').split(',')[1]; });
+      await pick('Brand new.');
+      const chooser = page.waitForEvent('filechooser');
+      await add('Picture');
+      await (await chooser).setFiles({ name: 'red.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+      await page.waitForSelector('.handle');
+      const wide = async () => (await page.locator('.area[data-type=image]').boundingBox()).height;
+      const before = await wide();
+      const grab = await page.locator('.handle').boundingBox();
+      await page.mouse.move(grab.x + 8, grab.y + 8);
+      await page.mouse.down();
+      await page.mouse.move(grab.x - 100, grab.y - 50, { steps: 4 });
+      await page.mouse.up();
+      await page.waitForFunction((was) => { const image = document.querySelector('.area[data-type=image]'); return image && image.getBoundingClientRect().height < was - 40; }, before);
+      const share = await page.inputValue('[aria-label="Picture size"]');
+      assert.ok(Number(share) > 20 && Number(share) < 80, share);
+      await page.click('.tool[aria-label=Left]');
+      await page.waitForSelector('.tool[aria-label=Left][aria-pressed=true]');
+      await page.click('.tool:text-is("Caption")');
+      await page.fill('.ask input', 'A red box');
+      await page.click('.ask .primary');
+      await area('A red box').waitFor();
+
+      // order: by keyboard, and by dragging
+      await pick('Text: Last');
+      await page.keyboard.press('Alt+ArrowUp');
+      const order = () => page.$$eval('.area', (areas) => areas.map((entry) => entry.getAttribute('aria-label')));
+      await page.waitForFunction(() => { const all = [...document.querySelectorAll('.area')].map((entry) => entry.dataset.type); return all.lastIndexOf('code') === all.length - 1; });
+      await pick('Text: Last');
+      const grip = await page.locator('.grip').boundingBox();
+      await page.mouse.move(grip.x + 10, grip.y + 10);
+      await page.mouse.down();
+      await page.mouse.move(grip.x, grip.y - 30, { steps: 3 });
+      await page.evaluate(() => { document.querySelector('#work-viewer').scrollTop = 0; });
+      const goal = await area('Heading: First').boundingBox();
+      await page.mouse.move(goal.x + 20, goal.y + 3, { steps: 3 });
+      await page.waitForSelector('.drop-line');
+      await page.mouse.up();
+      await page.waitForFunction(() => /Last text/.test(document.querySelectorAll('.area')[1].getAttribute('aria-label')));
+      assert.match((await order())[2], /First/);
+
+      await page.click('#edit-done');
+      await page.waitForSelector('#export:visible');
+      const exported = async (format) => {
+        await page.locator(`[name=format][value=${format}]`).check({ force: true });
+        await page.click('#export');
+        await page.waitForSelector('#done:not([hidden])');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        return readFileSync(await download.path());
+      };
+      const text = (await exported('md')).toString();
+      assert.match(text, /^# My title\n/);
+      const expected = ['[Last text.](https://example.org/page)', '# First', 'Brand new.', '![A red box](data:image/png;base64,', 'Alpha text with $x^2$ in it. More \\*stars\\* **and bold**', 'Pasted \\<img src=x onerror=alert(1)>', '- one\n- two\n  - under two', '# Second', '## Beta text.', '| A |  | B |\n| --- | --- | --: |\n| x \\| y |  | 2 |\n| new row |  |  |', '```js\nlet a = 1;\nlet b = `2`;\n```'];
+      let at = 0;
+      for (const part of expected) { const found = text.indexOf(part, at); assert.ok(found >= at, `${part}\n---\n${text.replace(/base64,[^)]+/, '')}`); at = found; }
+      const pdf = await exported('pdf');
+      assert.match(readPdf(pdf).map((sheet) => sheet.text).join(' '), /Last text\. First Brand new\. A red box Alpha text/);
+      assert.match(pdf.toString('latin1'), /\/Subtype \/Image/);
+      const word = await exported('docx');
+      assert.match(unzip(word, 'word/document.xml'), /<w:jc w:val="left"\/>.*A red box/);
+      const [, cx, cy] = /<wp:extent cx="(\d+)" cy="(\d+)"/.exec(unzip(word, 'word/document.xml')).map(Number);
+      assert.ok(Math.abs(cx / cy - 2) < 0.01);
+      assert.deepEqual(outside, [], 'nothing leaves the browser');
+      assert.deepEqual(problems, []);
+      await context.close();
+    }),
+    t.test('on a phone, text is changed in a panel of its own', async () => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+      const page = await newPage(context);
+      await page.goto('http://127.0.0.1:8795/');
+      await page.click('#sample');
+      await page.waitForSelector('.workspace:not([hidden])');
+      await page.click('#edit');
+      const area = page.locator('.area[data-type=heading]').first();
+      await area.tap();
+      await page.locator('#part-tools .tool:text-is("Edit")').tap();
+      await page.waitForSelector('.typing-panel .typing[data-ready]');
+      await page.keyboard.press('Control+End');
+      await page.keyboard.type(' again');
+      await page.locator('.typing-panel .primary').tap();
+      await page.waitForSelector('.area[aria-label="Heading: The formula again"]');
+      assert.ok(await page.isHidden('.typing-panel'));
+      assert.ok(await page.isVisible('#part-tools'));
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
       await context.close();
     }),
     t.test('high contrast, dark-mode extensions and blocked fonts never give a blank PDF', async () => {
@@ -379,7 +572,7 @@ test('browser', options, async (t) => {
       await page.click('#templates article:has-text("Quarterly report") button');
       await page.waitForSelector('.workspace:not([hidden])');
       assert.equal(await page.inputValue('#title'), 'Third quarter review');
-      await page.waitForSelector('#editor:visible');
+      await page.waitForSelector('#work-viewer .area');
       await context.close();
     }),
     t.test('the page answers odd input, hides itself behind a document, and has a menu on phones', async () => {

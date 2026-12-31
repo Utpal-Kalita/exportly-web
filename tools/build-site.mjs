@@ -126,7 +126,7 @@ const footer = (home) => {
 
 const STAR = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const toolItem = (tool, { star = true, hidden = false } = {}) => `
-      <li data-words="${escape(tool.words)}"${hidden ? ' hidden' : ''}><a href="${tool.path}">${tool.name}</a>${tool.fresh ? ' <em>New</em>' : ''}<span>${tool.use}</span>${star ? `<button type="button" data-star="${tool.path}" aria-pressed="false" aria-label="Save ${tool.name}">${STAR}</button>` : ''}</li>`;
+      <li data-words="${escape(tool.words)}"${hidden ? ' hidden' : ''}><a href="${tool.path}">${tool.name}</a><span>${tool.use}</span>${star ? `<button type="button" data-star="${tool.path}" aria-pressed="false" aria-label="Save ${tool.name}">${STAR}</button>` : ''}</li>`;
 const quick = () => `
 <form id="quick" role="search">
   <div class="quick-field"><label for="quick-search">Find a tool</label>

@@ -5,6 +5,8 @@
 const HTML_TAG = /^<\/?(?:a|b|i|u|s|em|strong|del|ins|sub|sup|span|mark|small|kbd|code|p|div|font|center)(?:\s[^<>]*)?>/i;
 const IMG_TAG = /^<img\s[^<>]*>/i;
 const BARE_URL = /^https?:\/\/[^\s<>"`|\\^{}]+/i;
+/* How large a picture is and where it stands, after it: ![A cat](cat.png){width=40% .left} */
+const LOOK = /^\{\s*(?:width=(\d{1,3})%)?\s*(?:\.(left|right))?\s*\}/;
 const LINK = /^!?\[((?:[^\[\]\\]|\\.|\[[^\[\]]*\])*)\]\(\s*<?((?:[^()\s<>]|\([^()\s]*\))*)>?(?:\s+"[^"]*")?\s*\)/;
 
 /* Only web and mail links become clickable: javascript:, data: and file: never do. */
@@ -23,6 +25,15 @@ export function parseInline(text, options = {}) {
   scan(String(text), {}, out, Boolean(options.literal));
   return out;
 }
+
+function readLook(text) {
+  const found = LOOK.exec(text);
+  if (!found || !(found[1] || found[2])) return null;
+  const width = found[1] && Math.min(100, Math.max(5, Number(found[1])));
+  return { length: found[0].length, look: { ...(width && { width }), ...(found[2] && { align: found[2] }) } };
+}
+export const lookOf = (text) => (readLook(text) || { look: {} }).look;
+export const writeLook = ({ width, align }) => (width || align ? `{${[width && `width=${width}%`, align && `.${align}`].filter(Boolean).join(' ')}}` : '');
 
 export function plainTokens(text) {
   return [{ text: String(text) }];
@@ -114,7 +125,9 @@ function scan(src, style, out, literal) {
           else if (img) {
             const attribute = (name) => (new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i').exec(img[0]) || []).slice(1).find(Boolean) || '';
             flush();
-            out.push({ image: { src: attribute('src'), alt: attribute('alt') } });
+            const after = readLook(src.slice(i + img[0].length, i + img[0].length + 40));
+            out.push({ image: { src: attribute('src'), alt: attribute('alt'), ...(after && after.look) } });
+            i += after ? after.length : 0;
           }
           i += tag[0].length;
           continue;
@@ -125,8 +138,11 @@ function scan(src, style, out, literal) {
         if (link) {
           flush();
           const href = safeHref(link[2]);
-          if (ch === '!') out.push({ image: { src: link[2], alt: link[1] } });
-          else {
+          if (ch === '!') {
+            const after = readLook(src.slice(i + link[0].length, i + link[0].length + 40));
+            out.push({ image: { src: link[2], alt: link[1].replace(/\\([[\]\\])/g, '$1'), ...(after && after.look) } });
+            i += after ? after.length : 0;
+          } else {
             scan(link[1] || link[2], href ? { ...style, href } : style, out, literal);
             if (!href && link[2]) plain += ` (${link[2]})`; // not clickable, but not hidden either
           }

@@ -15,7 +15,7 @@ import { THEMES } from './themes.js';
 const PLAIN = { cover: false, contents: false, breaks: false, header: true, pageNumbers: true, source: true };
 
 export function buildModel({ title, source, messages, exportedAt = new Date(), images = new Map(), notices = [], theme = THEMES.minimal, attribution = true, options = PLAIN, kind = null, assistant = 'ChatGPT' }) {
-  const turns = messages.map((message) => ({ role: message.role, name: message.role === 'user' ? 'You' : message.assistant || assistant, blocks: message.role === 'user' ? parseTyped(message.text) : parseMarkdown(message.text) }))
+  const turns = messages.map((message) => ({ role: message.role, name: message.role === 'user' ? 'You' : message.assistant || assistant, blocks: readBlocks(message) }))
     .filter((turn) => turn.blocks.length);
   const model = { title, source, exportedAt, messages, turns, images, theme, attribution, options: { ...options, source: options.source && Boolean(source) }, kind, assistant, notices: [...notices] };
   const text = title + messages.map((message) => message.text).join('\n');
@@ -34,6 +34,21 @@ export function buildModel({ title, source, messages, exportedAt = new Date(), i
 }
 
 export { count };
+
+/* A message's blocks. Where the message has marks (draft.js), each block knows what it was made
+ * from: `at` is { id, part, parts }, as one paragraph with a picture in it is several blocks. */
+function readBlocks({ role, text, marks }) {
+  const known = new Map();
+  const mark = (id, blocks) => { known.set(id, [...(known.get(id) || []), ...blocks]); };
+  const typed = role === 'user';
+  const blocks = typed ? parseTyped(text) : parseMarkdown(text, marks && ((from, to, block, all) => {
+    const found = marks.findLast(({ line }) => line <= from);
+    if (found) mark(found.id, all);
+  }));
+  if (typed && marks && marks.length) mark(marks[0].id, blocks);
+  for (const [id, all] of known) all.forEach((block, part) => { block.at = { id, part, parts: typed ? 1 : all.length }; });
+  return blocks;
+}
 
 /* Calls fn for every block and every inline token. */
 export function visit(model, fn) {

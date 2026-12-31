@@ -20,6 +20,32 @@ export async function loadImages(sources, { direct = true } = {}) {
   return images;
 }
 
+/* A picture from the visitor's own device. It stays in the browser. Large photos are made smaller,
+ * and what Word files cannot hold becomes PNG or JPEG. -> { bytes, type, width, height, url } */
+export async function readPicture(file) {
+  const most = 2400;
+  let bytes = new Uint8Array(await file.arrayBuffer());
+  const known = inspectImage(bytes);
+  let bitmap;
+  try { bitmap = await createImageBitmap(known ? new Blob([bytes], { type: known.type }) : file); } catch (err) {
+    throw new Error(`This browser cannot open ${file.name || 'that picture'}. Use a JPEG or PNG picture.`);
+  }
+  const { width, height } = bitmap;
+  const asItIs = known && known.type !== 'image/webp' && bytes.length <= LIMITS.bytes && (known.type === 'image/gif' || Math.max(width, height) <= most) && known.width === width && known.height === height;
+  if (!asItIs) {
+    const scale = Math.min(1, most / Math.max(width, height));
+    const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) });
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const as = async (type) => new Uint8Array(await (await new Promise((resolve) => { canvas.toBlob(resolve, type, 0.9); })).arrayBuffer());
+    bytes = await as(known && known.type === 'image/jpeg' ? 'image/jpeg' : 'image/png');
+    if (bytes.length > LIMITS.bytes) bytes = await as('image/jpeg');
+  }
+  bitmap.close();
+  const found = accept(bytes);
+  if (found.error) throw new Error(`${file.name || 'That picture'} could not be used. ${found.error}`);
+  return { ...found, url: URL.createObjectURL(new Blob([found.bytes], { type: found.type })) };
+}
+
 async function loadOne(src, direct) {
   try {
     if (/^data:image\/(png|jpeg|gif|webp);base64,/i.test(src)) {

@@ -46,4 +46,4 @@ export function chartSource(content) {
 }
 
 /* A document's Markdown with tables in place of its chart blocks. */
-export const chartsAsTables = (text) => text.replace(/^(`{3,})chart\n(.+)\n\1$/gm, (all, fence, data) => { const chart = readChart(data); return chart ? chartTable(chart) : all; });
+export const chartsAsTables = (text) => text.replace(/^(`{3,})chart(?: \{[^{}\n]*\})?\n(.+)\n\1$/gm, (all, fence, data) => { const chart = readChart(data); return chart ? chartTable(chart) : all; });

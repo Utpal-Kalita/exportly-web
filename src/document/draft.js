@@ -41,25 +41,32 @@ export function originalDraft({ title, messages }) {
   };
 }
 
-const sectionSource = (section) => [
-  ...(section.level && section.heading.trim() ? [`${'#'.repeat(section.level)} ${section.heading.trim()}`] : []),
-  ...section.blocks.map((block) => block.source).filter((source) => source.trim())
-].join('\n\n');
+const sectionParts = (section) => [
+  ...(section.level && section.heading.trim() ? [{ id: section.id, source: `${'#'.repeat(section.level)} ${section.heading.trim()}` }] : []),
+  ...section.blocks.filter(({ source }) => source.trim())
+];
+const lineCount = (text) => text.split(/\r\n?|\n/).length;
 
 /* Pictures are taken out of the text, but not out of code that mentions them. */
 const withoutImages = (block) => (block.type === 'code' ? block
-  : { ...block, source: block.source.replace(/!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)|<img\s[^<>]*>/gi, '').replace(/^[ \t]*$/gm, '') });
+  : { ...block, source: block.source.replace(/!\[[^\]\n]*\]\((?:[^()\n]|\([^()\n]*\))*\)(?:\{(?:width=\d+%|\.left|\.right| )+\})?|<img\s[^<>]*>(?:\{(?:width=\d+%|\.left|\.right| )+\})?/gi, '').replace(/^[ \t]*$/gm, '') });
 
-/* -> messages for the document model. Neighbouring sections of one speaker are one message. */
-export function draftMessages(draft, { images = true } = {}) {
+/* -> messages for the document model. Neighbouring sections of one speaker are one message.
+ * With `marks`, each message also says which line begins which block: [{ line, id }]. */
+export function draftMessages(draft, { images = true, marks = false } = {}) {
   const messages = [];
   for (const section of draft.sections) {
     if (!section.included) continue;
-    const text = sectionSource(images ? section : { ...section, blocks: section.blocks.map(withoutImages) });
+    const parts = sectionParts(images ? section : { ...section, blocks: section.blocks.map(withoutImages) });
+    const text = parts.map(({ source }) => source).join('\n\n');
     if (!text.trim()) continue;
-    const previous = messages[messages.length - 1];
-    if (previous && previous.role === section.role && section.role === 'assistant' && previous.assistant === section.assistant) previous.text += '\n\n' + text;
-    else messages.push({ role: section.role, text, ...(section.assistant ? { assistant: section.assistant } : {}) });
+    let message = messages[messages.length - 1];
+    let line = 0;
+    if (message && message.role === section.role && section.role === 'assistant' && message.assistant === section.assistant) {
+      if (marks) line = lineCount(message.text) + 1;
+      message.text += '\n\n' + text;
+    } else messages.push(message = { role: section.role, text, ...(section.assistant ? { assistant: section.assistant } : {}), ...(marks && { marks: [] }) });
+    if (marks) for (const { id, source } of parts) { message.marks.push({ line, id }); line += lineCount(source) + 1; }
   }
   return messages;
 }
