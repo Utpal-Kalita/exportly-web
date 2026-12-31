@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { inflateRawSync, inflateSync } from 'node:zlib';
+import { PDFDocument } from 'pdf-lib';
 import { PURPOSES } from '../src/document/purposes.js';
 import { GUIDES } from '../site/guides.mjs';
 import { LANDING } from '../site/landing.mjs';
@@ -616,6 +617,87 @@ test('browser', options, async (t) => {
       assert.equal(await page.locator('#details img').count(), 0);
       assert.match(await page.textContent('#details'), /more than once/);
       assert.deepEqual([problems, asked], [[], []]);
+      await context.close();
+    }),
+    t.test('the PDF tools join, split, shrink and make files, without a connection and without an upload', async () => {
+      const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 390, height: 800 } });
+      const page = await newPage(context);
+      const problems = [];
+      page.on('pageerror', (err) => problems.push(String(err)));
+      const open = (path) => page.goto(`http://127.0.0.1:8795${path}`, { waitUntil: 'networkidle' });
+      const result = async () => {
+        await page.click('#start');
+        await page.waitForSelector('#ready:not([hidden])');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        return { name: download.suggestedFilename(), bytes: readFileSync(await download.path()), facts: await page.textContent('#ready-facts') };
+      };
+      const pdfOf = (bytes) => PDFDocument.load(bytes);
+
+      await open('/images-to-pdf');
+      const photo = Buffer.from(await page.evaluate(async () => { // smooth colours with some noise, as a photo has
+        const canvas = new OffscreenCanvas(2400, 1600);
+        const pen = canvas.getContext('2d');
+        const pixels = pen.createImageData(2400, 1600);
+        for (let i = 0, seed = 1; i < pixels.data.length; i += 4) { seed = (seed * 48271) % 2147483647; pixels.data.set([(i / 9600) % 255, (i / 60000) % 255, 90 + (seed % 40), 255], i); }
+        pen.putImageData(pixels, 0, 0);
+        return [...new Uint8Array(await (await canvas.convertToBlob({ type: 'image/jpeg', quality: 0.95 })).arrayBuffer())];
+      }));
+      const icon = readFileSync(new URL('../public/assets/site/icon-180.png', import.meta.url));
+      await context.setOffline(true);
+      await page.setInputFiles('#open', [{ name: 'b.jpg', mimeType: 'image/jpeg', buffer: photo }, { name: 'a.png', mimeType: 'image/png', buffer: icon }]);
+      await page.click('#sort');
+      assert.deepEqual(await page.locator('.file-name strong').allTextContents(), ['a.png', 'b.jpg']);
+      await page.click('[aria-label="Move b.jpg up"]');
+      await page.selectOption('#paper', 'a4');
+      const album = await result();
+      assert.ok(album.bytes.includes(photo), 'the photo is in the file as it was');
+      const sizes = (await pdfOf(album.bytes)).getPages().map((sheet) => sheet.getWidth() > sheet.getHeight());
+      assert.deepEqual([album.name, sizes], ['images.pdf', [true, false]]);
+      await page.setInputFiles('#open', { name: 'x.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg/>') });
+      assert.match(await page.textContent('#status'), /x\.svg/);
+      await context.setOffline(false);
+
+      await open('/pdf-compressor');
+      await page.setInputFiles('#open', { name: 'album.pdf', mimeType: 'application/pdf', buffer: album.bytes });
+      await page.waitForSelector('#start:enabled');
+      await page.check('[name=level][value=small]');
+      const small = await result();
+      assert.ok(small.bytes.length < album.bytes.length / 3, `${small.facts}`);
+      assert.equal((await pdfOf(small.bytes)).getPageCount(), 2);
+      await page.setInputFiles('#open', []);
+      await page.click('[aria-label="Remove album.pdf"]');
+      await page.setInputFiles('#open', { name: 'small.pdf', mimeType: 'application/pdf', buffer: small.bytes });
+      await page.waitForSelector('#start:enabled');
+      await page.click('#start');
+      await page.waitForFunction(() => /already as small/.test(document.getElementById('status').textContent));
+
+      await open('/pdf-merger');
+      await page.setInputFiles('#open', [{ name: 'one.pdf', mimeType: 'application/pdf', buffer: small.bytes }, { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7 nothing') }]);
+      await page.waitForSelector('#files .bad');
+      assert.ok(await page.isDisabled('#start'));
+      await page.click('[aria-label="Remove broken.pdf"]');
+      assert.match(await page.textContent('#status'), /one more file/);
+      await page.setInputFiles('#open', { name: '<img src=x>.pdf', mimeType: 'application/pdf', buffer: small.bytes });
+      await page.waitForSelector('#start:enabled');
+      const joined = await result();
+      assert.equal((await pdfOf(joined.bytes)).getPageCount(), 4);
+      assert.equal(await page.locator('#files img').count(), 0);
+
+      await open('/pdf-splitter');
+      await page.setInputFiles('#open', { name: 'four.pdf', mimeType: 'application/pdf', buffer: joined.bytes });
+      await page.waitForSelector('#start:enabled');
+      await page.fill('#pages', '4, 1-2');
+      const some = await result();
+      assert.deepEqual([some.name, (await pdfOf(some.bytes)).getPageCount()], ['four-pages.pdf', 3]);
+      await page.check('[name=mode][value=ranges]');
+      assert.ok(await page.isHidden('#ready'), 'an old result does not stay beside new choices');
+      const parts = await result();
+      assert.equal(parts.name, 'four-split.zip');
+      for (const part of ['four-page-4.pdf', 'four-page-1-2.pdf']) assert.ok(parts.bytes.includes(part), part);
+      await page.fill('#pages', '7');
+      await page.click('#start');
+      await page.waitForSelector('#status[data-kind=error]');
+      assert.deepEqual(problems, []);
       await context.close();
     }),
     t.test('the contact form sends a message, or offers an email with the same text', async () => {

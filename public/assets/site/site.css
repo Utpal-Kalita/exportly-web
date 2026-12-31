@@ -415,6 +415,52 @@ body:has(dialog[open]){overflow:hidden}
 .limits .over meter::-moz-meter-bar{background:var(--deep)}
 #top-words{columns:2;column-gap:28px}
 #top-words li{display:flex;justify-content:space-between;gap:12px;padding:6px 0;break-inside:avoid;overflow-wrap:anywhere}
+[data-files]#utility{padding:24px}
+#utility .drop{padding:clamp(28px,5vw,56px) 24px;text-align:center;justify-items:center;background:#fff;border-color:var(--field)}
+#utility .drop:hover{border-color:var(--ink)}
+#utility .drop:has(:focus-visible){outline-color:var(--deep)}
+#utility .drop strong{font-size:21px;letter-spacing:-.012em}
+#utility .drop span{color:var(--soft)}
+#utility .drop.more{padding:16px 24px}
+#utility .drop.more strong{font-size:17px}
+#utility .drop.more span{display:none}
+#files{list-style:none;display:grid;gap:8px}
+.drop:not([hidden])+#chosen{margin-top:10px}
+#files li{display:flex;align-items:center;gap:16px;min-height:68px;padding:10px 10px 10px 18px;border-radius:var(--r);background:#fff}
+#files img{width:48px;height:48px;object-fit:contain;flex:none;margin-left:-8px}
+.file-name{flex:1;min-width:0;display:grid;line-height:1.4}
+.file-name strong{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.file-name span{color:var(--soft);font-size:16px}
+#files .bad span{color:var(--deep)}
+.file-buttons{display:flex;flex:none}
+.file-buttons button{display:grid;place-items:center;width:44px;min-height:44px;padding:0;background:none;color:var(--soft)}
+.file-buttons button:hover:enabled{background:var(--desk);color:var(--ink)}
+.file-buttons button:disabled{opacity:.3}
+#options{margin-top:20px}
+#options .option{min-height:44px}
+#options .option input,.radios input{accent-color:var(--deep)}
+.radios{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.radios legend{margin-bottom:10px;font-weight:600}
+.radios label{display:flex;gap:12px;padding:14px 16px;border:1px solid var(--field);border-radius:var(--r);background:#fff;cursor:pointer}
+.radios label:has(:checked){border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.radios input{flex:none;width:18px;height:18px;margin:3px 0 0}
+.radios span{display:grid;align-content:start;font-size:16px;line-height:1.4;color:var(--soft)}
+.radios strong{font-weight:600;color:var(--ink)}
+:is(#pages-field,#every-field){margin-top:18px}
+:is(#pages-field,#every-field) label{display:block;margin-bottom:8px;font-weight:600}
+:is(#pages-field,#every-field) input{width:min(100%,340px);height:52px;padding:0 16px;border:1px solid var(--field);border-radius:var(--r);background:#fff;color:var(--ink);font:400 18px "Instrument Sans",Arial,sans-serif}
+#every-field input{width:130px}
+#pages-help{margin-top:8px;color:var(--soft);font-size:16px}
+.go{display:flex;align-items:center;gap:20px;min-height:56px;margin-top:20px}
+.go .primary{min-height:56px;padding:0 30px;font-size:17px}
+.go progress{flex:1;background:#cdd1d4}
+.go progress::-webkit-progress-bar{background:#cdd1d4}
+#ready{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 20px;align-items:center;margin-top:16px;padding:18px 20px;border-radius:var(--r);background:#fff}
+#ready p{display:grid}
+#ready-name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ready-facts{color:var(--soft);font-size:16px}
+#ready-notes{grid-column:1/-1;list-style:none;font-size:16px;color:var(--deep)}
+#ready-notes:empty{display:none}
 #about>.how:first-child,.utility .how{padding-top:clamp(56px,7vw,100px)}
 
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.28s}
@@ -453,6 +499,10 @@ body:has(dialog[open]){overflow:hidden}
   .tool-bar{flex-wrap:wrap;padding-block:4px;gap:0 24px}
   .home #opening{padding-block:30px 44px;gap:28px}
   #utility{width:100%;border-radius:0;padding:6px 18px 24px}
+  [data-files]#utility{padding:18px}
+  .radios{grid-template-columns:minmax(0,1fr)}
+  #files li{padding-left:14px;gap:10px}
+  #ready{grid-template-columns:minmax(0,1fr)}
   #utility textarea{height:40vh;min-height:220px}
   .result{margin-top:14px}
   .hero{padding-top:14px}

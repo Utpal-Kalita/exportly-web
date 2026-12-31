@@ -70,7 +70,7 @@ The same works on every page listed under Document tools and Guides. Each starts
 - [All tools](${ORIGIN}/tools.md): every tool by category
 ${tools.filter(({ ui }) => !ui).map(({ path, name, description }) => `- [${name}](${ORIGIN}${path}.md): ${description}`).join('\n')}
 
-## Text and data tools
+## PDF, text and data tools
 
 ${tools.filter(({ ui }) => ui).map(({ path, name, description }) => `- [${name}](${ORIGIN}${path}.md): ${description}`).join('\n')}
 

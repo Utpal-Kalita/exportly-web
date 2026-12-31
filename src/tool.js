@@ -2,6 +2,7 @@
 const PAGES = {
   words: () => import('./tools/words-page.js'),
   characters: () => import('./tools/characters-page.js'),
+  ...Object.fromEntries(['pdf-merge', 'pdf-split', 'pdf-compress', 'pdf-pictures'].map((name) => [name, () => import('./tools/pdf-page.js')])),
   json: () => import('./tools/json-page.js')
 };
 PAGES[document.getElementById('utility').dataset.tool]();

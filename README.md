@@ -73,6 +73,7 @@ After a change to a style or a renderer, regenerate the samples and the pictures
 
 1. Put its logic in `src/tools/<name>.js`, free of the DOM so that `test/tools.test.mjs` can test it. Heavy work becomes a job in `src/tools/worker.js`, which runs beside the page.
 2. Write `src/tools/<name>-page.js` with the parts from `src/tools/frame.js` (text and files coming in, status, copy, download) and add it to `PAGES` in `src/tool.js`. Its code loads only on its page.
+   A tool that takes files uses `src/tools/files.js` (list, order, progress, result) and a job in `src/tools/pdf-worker.js` instead. `pdf-lib` reads and writes PDF files there; the build leaves out the parts we do not use, so do not import its `PDFDocument` in `src/`. How pages, links, bookmarks and forms move is in `src/tools/pdf.js`.
 3. Add the entry to `site/tools.mjs`: text, interface, steps, questions, related tools. The build makes the page, its Markdown version and all links to it.
 4. Run `node tools/build.mjs`, then `node tools/build-pictures.mjs` for the preview picture.
 

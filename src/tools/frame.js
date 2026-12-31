@@ -1,5 +1,6 @@
 /* What every tool page shares: text or a file coming in, work in the background, and a result to copy or download. */
 import { mountActions } from '../actions.js';
+import { runner } from './run.js';
 
 export const $ = (id) => document.getElementById(id);
 export const make = (tag, properties = {}, ...children) => {
@@ -14,29 +15,11 @@ export function setStatus(text, kind = '') {
   $('status').textContent = text;
   $('status').dataset.kind = kind;
 }
-const used = () => document.dispatchEvent(new Event('tool-used'));
+export const used = () => document.dispatchEvent(new Event('tool-used'));
 
 /* ---- background work ---- */
 
-let worker;
-const pending = new Map();
-let last = 0;
-const settle = (problem) => { for (const { reject } of pending.values()) reject(new Error(problem)); pending.clear(); };
-export function run(job, input) {
-  if (!worker) {
-    worker = new Worker('/assets/app/worker.js', { type: 'module' });
-    worker.onmessage = ({ data: { id, result, error } }) => {
-      const waiting = pending.get(id);
-      pending.delete(id);
-      if (error) waiting.reject(new Error(error)); else waiting.resolve(result);
-    };
-    worker.onerror = () => { worker.terminate(); worker = null; settle('This could not be finished. Reload the page and try again, or use a smaller file.'); };
-  }
-  last += 1;
-  const id = last;
-  worker.postMessage({ id, job, input });
-  return new Promise((resolve, reject) => pending.set(id, { resolve, reject }));
-}
+export const { run } = runner('/assets/app/worker.js');
 
 /* ---- text coming in ---- */
 
@@ -118,8 +101,8 @@ export async function copy(button, text) {
   try { await navigator.clipboard.writeText(text); button.textContent = 'Copied'; } catch (err) { setStatus('Your browser did not allow copying. Select the text and copy it with the keyboard.', 'error'); return; }
   setTimeout(() => { button.textContent = label; }, 1600);
 }
-export function download(text, name, type) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
+export function download(data, name, type) {
+  const url = URL.createObjectURL(data instanceof Blob ? data : new Blob([data], { type }));
   make('a', { href: url, download: name }).click();
   setTimeout(() => URL.revokeObjectURL(url), 30e3);
 }

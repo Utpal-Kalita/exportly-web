@@ -1,0 +1,1 @@
+function n(r){self.onmessage=async({data:{id:s,job:o,input:a}})=>{try{self.postMessage({id:s,result:await r[o](a,e=>self.postMessage({id:s,progress:e}))})}catch(e){let t=e instanceof RangeError;self.postMessage({id:s,error:t?"There is not enough memory for this. Try fewer or smaller files.":e.message})}}}export{n as a};

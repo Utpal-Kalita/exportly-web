@@ -40,8 +40,12 @@ The same works on every page listed under Document tools and Guides. Each starts
 - [AI document generator](https://exportly.pages.dev/ai-document-generator.md): Turn what ChatGPT, Gemini or Claude wrote into a finished report, proposal, research paper, guide or meeting notes. Edit it, then export PDF or Word.
 - [AI study notes](https://exportly.pages.dev/ai-study-notes.md): Turn ChatGPT, Gemini or Claude answers into study notes with topics, key terms and a revision summary, or into a cheat sheet. Free PDF or Word file.
 
-## Text and data tools
+## PDF, text and data tools
 
+- [PDF merger](https://exportly.pages.dev/pdf-merger.md): Merge PDF files in the order you choose. Links, bookmarks and form fields keep working, and the files are never uploaded. Free, with no account.
+- [PDF splitter](https://exportly.pages.dev/pdf-splitter.md): Take pages out of a PDF or cut it into several files, by page numbers or every few pages. It happens in your browser, so the file is not uploaded.
+- [PDF compressor](https://exportly.pages.dev/pdf-compressor.md): Make a PDF smaller for email or an upload form. Choose how much picture quality to give up, or change nothing you can see. Your file is not uploaded.
+- [Images to PDF](https://exportly.pages.dev/images-to-pdf.md): Turn JPG, PNG and WebP pictures into one PDF, in your order. JPEG photos go in without losing quality, and no picture is uploaded.
 - [Word counter](https://exportly.pages.dev/word-counter.md): Count the words, sentences and paragraphs of a text or file, see how long it takes to read or say aloud, and find the words you repeat most.
 - [Character counter](https://exportly.pages.dev/character-counter.md): Count characters with and without spaces, and see how much still fits in an X post, a text message, a LinkedIn post or a YouTube title.
 - [JSON formatter](https://exportly.pages.dev/json-formatter.md): Format JSON with two spaces, four spaces or tabs, sort its keys, or put it on one line. Long numbers stay exact, and nothing leaves your browser.

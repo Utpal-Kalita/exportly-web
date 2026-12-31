@@ -1,1 +1,1 @@
-var t={words:()=>import("./words-page-3G3PNRIJ.js"),characters:()=>import("./characters-page-3HVVBKQF.js"),json:()=>import("./json-page-7HIDGXEI.js")};t[document.getElementById("utility").dataset.tool]();
+var e={words:()=>import("./words-page-NBDMHAGA.js"),characters:()=>import("./characters-page-Y2E5UELB.js"),...Object.fromEntries(["pdf-merge","pdf-split","pdf-compress","pdf-pictures"].map(t=>[t,()=>import("./pdf-page-UPI2SOC7.js")])),json:()=>import("./json-page-P4ICKJNF.js")};e[document.getElementById("utility").dataset.tool]();

@@ -45,14 +45,14 @@ const allowAnalytics = (policy) => (ANALYTICS ? policy.replace("script-src 'self
 
 const markdownOf = (path) => `${path === '/' ? '/index' : path}.md`;
 
-function head({ path, script, title, description, social, type = 'website', index = true, tool = false, scripts = [], structured = '', updated }) {
+function head({ path, script, title, description, social, type = 'website', index = true, tool = false, blob = false, scripts = [], structured = '', updated }) {
   const address = ORIGIN + path;
   const image = `${ORIGIN}/assets/site/social/${social}.jpg`;
   const shared = title.replace(/ \| Exportly$/, '');
   return `<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="${allowAnalytics(tool ? TOOL_POLICY : TEXT_POLICY)}">
+<meta http-equiv="Content-Security-Policy" content="${allowAnalytics(tool ? TOOL_POLICY : blob ? TEXT_POLICY.replace("img-src 'self'", "img-src 'self' blob:") : TEXT_POLICY)}">
 <title>${escape(title)}</title>
 ${index ? `<meta name="description" content="${escape(description)}">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -271,7 +271,7 @@ ${toolBar(tool)}
   <p class="lede">${tool.lede}</p>
 </div>
 <noscript><p class="wrap">This tool works in your browser, so it needs JavaScript. Turn it on in your browser settings, then reload this page.</p></noscript>
-<section id="utility" class="wrap" data-tool="${tool.ui}" aria-label="${tool.name}">${tool.page}
+<section id="utility" class="wrap" data-tool="${tool.ui}"${tool.ui.startsWith('pdf-') ? ' data-files' : ''} aria-label="${tool.name}">${tool.page}
 </section>
 <div id="about">${steps(...tool.steps)}${tool.body}${faq(tool.faq)}${related(tool.related)}
 </div>
