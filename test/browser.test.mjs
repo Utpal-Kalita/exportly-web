@@ -619,6 +619,41 @@ test('browser', options, async (t) => {
       assert.deepEqual([problems, asked], [[], []]);
       await context.close();
     }),
+    t.test('charts and web pictures of a shared answer are in the PDF', async () => {
+      const context = await browser.newContext({ acceptDownloads: true });
+      const page = await newPage(context);
+      const chart = { chartType: 'bar', xKey: 'x', meta: { description: 'Weights of animals' }, series: [{ dataKey: 'y', label: 'Weight' }], data: [{ x: 'Tiger', y: 180 }, { x: 'Panda', y: 5 }] };
+      const text = `Before.\n\n\`\`\`chart\n${JSON.stringify(chart)}\n\`\`\`\n\n![A tiger](https://images.openai.com/tiger?purpose=inline#photo)\n\nAfter.`;
+      await context.route('https://images.openai.com/**', (route) => route.abort());
+      await context.route('**/api/import', (route) => route.fulfill({ json: { title: 'Animals', source: 'https://chatgpt.com/s/t_1', messages: [{ role: 'assistant', text }], notices: [] } }));
+      await context.route('**/api/image', (route) => route.fulfill({ path: new URL('../public/assets/site/icon-180.png', import.meta.url).pathname, contentType: 'image/png' }));
+      await page.goto('http://127.0.0.1:8795/chatgpt-to-pdf', { waitUntil: 'networkidle' });
+      await page.fill('#url', 'https://chatgpt.com/s/t_1');
+      await page.press('#url', 'Enter');
+      await page.waitForSelector('.workspace:not([hidden])');
+      await page.click('#export');
+      await page.waitForSelector('#done:not([hidden])');
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+      const bytes = readFileSync(await download.path());
+      assert.match(readPdf(bytes).map((sheet) => sheet.text).join(' '), /Before\..*Weights of animals.*A tiger.*After\./s);
+      const file = bytes.toString('latin1');
+      assert.match(file, /\/Subtype \/Image \/Width 1600/);
+      assert.match(file, /\/Subtype \/Image \/Width 180/);
+      await page.locator('.format input[value=docx]').check({ force: true });
+      await page.click('.settings summary');
+      const widths = {};
+      for (const size of ['small', 'large']) {
+        await page.selectOption('#set-pictures', size);
+        await page.click('#export');
+        await page.waitForSelector('#done:not([hidden])');
+        const [word] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        widths[size] = [...unzip(readFileSync(await word.path()), 'word/document.xml').matchAll(/<wp:extent cx="(\d+)"/g)].map(([, wide]) => Number(wide));
+      }
+      const [chartSmall, chartLarge] = [widths.small[0], widths.large[0]];
+      assert.ok(Math.abs(chartSmall / chartLarge - 0.65) < 0.01, 'the chart follows the setting, but stays readable');
+      assert.equal(widths.large[1], 135 * 12700, 'a small picture is not enlarged');
+      await context.close();
+    }),
     t.test('the PDF tools join, split, shrink and make files, without a connection and without an upload', async () => {
       const context = await browser.newContext({ acceptDownloads: true, viewport: { width: 390, height: 800 } });
       const page = await newPage(context);

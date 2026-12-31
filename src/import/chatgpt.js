@@ -1,5 +1,6 @@
 /* ChatGPT's own data -> { title, source, messages: [{ role, text }], notices }. Shared links and
  * the data export use the same tree of messages. Runs on the server for links, in the browser for files. */
+import { chartSource } from '../document/chart.js';
 
 /* ChatGPT wraps citations and widgets in private-use characters:
    U+E200 kind U+E202 argument ... U+E201. Keep the words a reader would see, drop the ids. */
@@ -7,6 +8,7 @@ function stripMarkers(text) {
   return text
     .replace(/ ?\ue200([^\ue200\ue201]*)\ue201/g, (whole, body) => {
       const [kind, first = ''] = body.split('\ue202');
+      if (kind === 'image_group') return `\n\n${NO_PICTURES}\n\n`;
       let label = kind === 'url' ? first : '';
       if (kind === 'entity') {
         try { label = String(JSON.parse(first)[1] || ''); } catch (err) { label = ''; }
@@ -21,12 +23,60 @@ function cleanText(text) {
     .replace(/\r\n/g, '\n');
 }
 
+const NO_CHART = '[Chart not included: ChatGPT did not hand over its data.]';
 const NO_IMAGE = '[Image not included: ChatGPT does not hand it over with the conversation.]';
+
+const NO_PICTURES = '[Pictures from the web not included: ChatGPT does not hand over their addresses.]';
+const hostOf = (url) => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch (err) { return ''; } };
+
+/* Pictures from the web that ChatGPT found -> Markdown. The smaller copy is sharp enough for a page; the words are
+ * what was searched for and the site it is from, as ChatGPT names no other description. */
+function picture(found, words) {
+  const { thumbnail_url: small, content_url: full, url, image_search_query: query, title } = (found && found.image_result) || found || {};
+  const address = [small, full].find((entry) => /^https:\/\/[^\s"<>()]+$/.test(entry));
+  if (!address) return null;
+  const site = hostOf(url);
+  const plain = String(words || query || (found && found.image_search_query) || title || '').replace(/[[\]<>"\\*_`\s]+/g, ' ').trim();
+  return `![${[plain, site && `(${site})`].filter(Boolean).join(' ')}](${address}${address.includes('#') ? '' : '#photo'})`; // #photo: html.js and docx.js keep it to a modest size
+}
+
+/* In an answer such a picture is a tag that only says what to look for. What was found is in the message's data, with
+ * the place of the tag counted in characters (an emoji is one). */
+function placePictures(text, metadata) {
+  const results = metadata.model_dil_v2?.appData?.opGenui?.componentResults || {};
+  const signs = Array.from(text);
+  const tags = (Array.isArray(metadata.genui_components) ? metadata.genui_components : [])
+    .filter((entry) => entry && Number.isInteger(entry.start_index)).sort((a, b) => b.start_index - a.start_index);
+  for (const { start_index: from, end_index: to, component_resolution_id: id, safe_urls: safe } of tags) { // from the end, so that places stay right
+    const tag = signs.slice(from, to).join('');
+    if (!/^<[A-Z]\w*\b[\s\S]*>$/.test(tag)) continue; // a picture, or another block that shows pictures
+    if (/^<Chart\b/.test(tag)) {
+      const source = chartSource((/\bcontent=\{(\{[\s\S]*\})\}/.exec(tag) || [])[1]);
+      signs.splice(from, to - from, `\n\n${source || NO_CHART}\n\n`);
+      continue;
+    }
+    const query = (/\bquery="([^"]*)"/.exec(tag) || [])[1];
+    const addresses = (Array.isArray(safe) ? safe : []).map((entry) => entry && entry.url).filter((url) => typeof url === 'string');
+    const copies = addresses.filter((url) => hostOf(url) === 'images.openai.com');
+    const shown = results[id]?.state?.images;
+    const found = (Array.isArray(shown) ? shown : []).map((entry) => picture(entry, query)).filter(Boolean);
+    if (!found.length) found.push(picture({ thumbnail_url: copies[copies.length - 1], url: addresses.find((url) => !copies.includes(url)) }, query));
+    if (found[0]) signs.splice(from, to - from, `\n${found.join('\n\n')}\n`);
+  }
+  let out = signs.join('');
+  for (const entry of Array.isArray(metadata.content_references) ? metadata.content_references : []) { // a row of pictures
+    if (!entry || entry.type !== 'image_group' || !entry.matched_text) continue;
+    const found = (Array.isArray(entry.images) ? entry.images : []).map((image) => picture(image)).filter(Boolean);
+    if (found.length) out = out.replace(entry.matched_text, () => `\n\n${found.join('\n\n')}\n\n`);
+  }
+  return out;
+}
 
 /* The text of a message. Whatever has no text is named, so the reader knows it is missing. */
 function messageText(message) {
   const content = (message && message.content) || {};
   if (Array.isArray(content.parts)) {
+    if (content.parts.length === 1 && typeof content.parts[0] === 'string') return placePictures(content.parts[0], message.metadata || {});
     return content.parts.map((part) => {
       if (typeof part === 'string') return part;
       if (!part || typeof part !== 'object') return '';
@@ -79,7 +129,8 @@ function collect(messages, tidy = (text) => text) {
   for (const message of messages) {
     const read = readMessage(message);
     if (read.skipped) skipped++;
-    const text = read.text && tidy(read.text).trim();
+    const widgets = message?.metadata?.genui_components?.length;
+    const text = read.text && (widgets ? stripWidgets : tidy)(read.text).trim();
     if (!text) continue;
     const last = turns[turns.length - 1];
     if (last && last.role === read.role) last.text += '\n\n' + text;
@@ -92,9 +143,10 @@ function collect(messages, tidy = (text) => text) {
 /* ChatGPT's shared-post answers carry widget markup: <box gap={3}>, <row ...>,
    <badge ...>, <AsyncImage ... />. Drop the tags, keep the text inside them, and
    leave fenced code blocks untouched. */
+const SILENT = /^(?:Icon|Spacer|Button|Divider|Link)$/; // nothing to read in these
 function stripWidgets(text) {
   const protectedLinks = [];
-  const hasWidgets = /<(box|row|col|column|stack|badge|card|widget|section)\b/.test(text);
+  const hasWidgets = /<(box|row|col|column|stack|badge|card|widget|section|grid|text)\b/.test(text);
   let working = String(text).replace(/<(https?:\/\/[^>\s]+)>|(?<!`)`[^`\n]+`(?!`)/g, (whole) => {
     protectedLinks.push(whole);
     return '\u0000LINK' + (protectedLinks.length - 1) + '\u0000';
@@ -120,7 +172,8 @@ function stripWidgets(text) {
         return read('src') ? `\n![${read('alt')}](${read('src')})\n` : `\n${NO_IMAGE}\n`;
       })
       .replace(/<(divider|br)\b[^>]*\/?>/g, '\n')
-      .replace(/<\/?(box|row|col|column|stack|badge|text|title|card|widget|section)\b[^>]*>/g, '\n')
+      .replace(/<\/?(box|row|col|column|stack|badge|text|title|card|widget|section|grid)\b[^>]*>/g, '\n')
+      .replace(/<([A-Z]\w*)(?:\s[^<>]*)?\/>/g, (tag, kind) => (SILENT.test(kind) ? '' : `\n${/chart|graph|plot/i.test(kind) ? NO_CHART : '[Part of this answer not included: ChatGPT draws it on its own page.]'}\n`))
       .replace(/<[A-Za-z][A-Za-z0-9]*(\s[^<>]*)?\/>/g, '')
       .replace(/<\/?[A-Za-z][A-Za-z0-9]*(\s[^<>]*)?>/g, '')
       .split('\n').map((piece) => piece.replace(/[ \t]{2,}/g, ' ').trim()).join('\n');

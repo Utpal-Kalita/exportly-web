@@ -87,7 +87,9 @@ test('text size and margins change the pages, and stored settings are checked', 
   const large = applySettings(theme, { ...DEFAULTS, size: 'large', margins: 'narrow' });
   assert.ok(large.size.body > theme.size.body && large.page.side < theme.page.side && large.page.top >= 56);
   assert.deepEqual(applySettings(theme, DEFAULTS).size, theme.size);
-  assert.deepEqual(readSettings({ paper: 'letter', size: 'huge', font: 'constructor', margins: 'toString', author: 5, landscape: 'yes', cover: true }), { paper: 'letter' });
+  assert.deepEqual(readSettings({ paper: 'letter', size: 'huge', font: 'constructor', margins: 'toString', author: 5, landscape: 'yes', cover: true, pictures: 'giant' }), { paper: 'letter' });
+  assert.equal(readSettings({ pictures: 'small' }).pictures, 'small');
+  assert.equal(applySettings(theme, { ...DEFAULTS, pictures: 'small' }).pictures, 0.4);
 });
 
 test('every listed tool has a page, a category and working related links', () => {

@@ -54,7 +54,7 @@ No. Each page has a small “Made with Exportly” line in the footer, beside th
 
 ### Why is a picture missing?
 
-ChatGPT does not include uploaded or generated pictures in a shared conversation. The PDF marks the place where each one was.
+Pictures from the web are included. Those you uploaded or ChatGPT generated are not in the shared conversation. The PDF marks the place where each one was.
 
 ## Related
 

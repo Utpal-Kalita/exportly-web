@@ -26,6 +26,7 @@ async function loadOne(src, direct) {
       if (src.length > LIMITS.bytes * 1.4) return { error: 'It is larger than 8 MB.' };
       return accept(Uint8Array.from(atob(src.slice(src.indexOf(',') + 1)), (ch) => ch.charCodeAt(0)));
     }
+    if (src.startsWith('chart:')) { const { drawChart } = await import('./draw-chart.js'); return accept(await drawChart(src.slice(6))); }
     if (!checkImageUrl(src)) return { error: 'Its address is not a public web address.' };
     if (direct) {
       try {

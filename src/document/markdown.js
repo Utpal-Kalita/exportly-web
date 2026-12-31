@@ -7,6 +7,7 @@
  *   { type: 'table', align, head, rows }      { type: 'rule' }
  *
  * `inline`, `head[n]` and `rows[n][m]` are token arrays, see inline.js. */
+import { chartName, readChart } from './chart.js';
 import { parseInline, splitRow } from './inline.js';
 
 const MAX_DEPTH = 12;
@@ -144,6 +145,12 @@ export function paragraphs(tokens) {
   return blocks;
 }
 
+/* A chart is a picture that is made from its data. */
+function chartOf(block) {
+  const chart = block.lang === 'chart' ? readChart(block.text) : null;
+  return chart && chart.drawn ? { type: 'image', src: `chart:${block.text}`, alt: chartName(chart) } : block;
+}
+
 /* onRead(from, to, block), if given, hears which lines each top-level block came from. */
 function parseBlocks(lines, depth, onRead) {
   const blocks = [];
@@ -158,7 +165,7 @@ function parseBlocks(lines, depth, onRead) {
       const heading = HEADING.exec(line);
       const read = FENCE.test(line) ? readFence(lines, i) : isTable(lines, i) ? readTable(lines, i)
         : !RULE.test(line) && ITEM.test(line) ? readList(lines, i, depth) : readMath(lines, i);
-      if (read) { blocks.push(read.block); i = read.next; heard(); continue; }
+      if (read) { blocks.push(read.block.type === 'code' ? chartOf(read.block) : read.block); i = read.next; heard(); continue; }
       if (heading) { blocks.push({ type: 'heading', level: heading[1].length, inline: parseInline(heading[2]) }); i++; heard(); continue; }
       if (RULE.test(line)) { blocks.push({ type: 'rule' }); i++; heard(); continue; }
       if (/^\s*>/.test(line)) {
@@ -189,7 +196,7 @@ export function splitMarkdown(text) {
   parseBlocks(lines, 0, (from, to, { type, level }) => {
     let source = lines.slice(from, to).join('\n').replace(/\s+$/, '');
     if (type === 'heading') { out.push({ type, level, heading: HEADING.exec(source)[2] }); return; }
-    const fence = type === 'code' && FENCE.exec(lines[from]);
+    const fence = FENCE.exec(lines[from]);
     if (fence && fenceEnd(lines, from) < 0) source += `\n${fence[1]}`; // or it would swallow what comes after
     out.push({ type, source });
   });

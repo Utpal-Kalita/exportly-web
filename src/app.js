@@ -2,7 +2,7 @@
 import { count } from './count.js';
 import { draftMessages, originalDraft } from './document/draft.js';
 import { PURPOSES, arrange } from './document/purposes.js';
-import { DEFAULTS, FONTS, LASTING, MARGINS, PAPER, SIZES, applySettings, pageOptions, readSettings } from './document/settings.js';
+import { DEFAULTS, FONTS, LASTING, MARGINS, PAPER, PICTURES, SIZES, applySettings, pageOptions, readSettings } from './document/settings.js';
 import { THEMES } from './document/themes.js';
 import { Editor } from './editor.js';
 import { FORMATS } from './formats/index.js';
@@ -220,7 +220,8 @@ const SELECTS = {
   paper: [['style', 'Set by the style'], ...Object.entries(PAPER).map(([id, [name]]) => [id, name])],
   font: [['style', 'Set by the style'], ...FONTS.map(({ id, name }) => [id, name])],
   size: Object.entries(SIZES).map(([id, [name]]) => [id, name]),
-  margins: Object.entries(MARGINS).map(([id, [name]]) => [id, name])
+  margins: Object.entries(MARGINS).map(([id, [name]]) => [id, name]),
+  pictures: Object.entries(PICTURES).map(([id, [name]]) => [id, name])
 };
 for (const [key, choices] of Object.entries(SELECTS)) {
   $(`set-${key}`).append(...choices.map(([value, textContent]) => make('option', { value, textContent })));

@@ -64,7 +64,7 @@ export const LANDING = [
       ['Who can see my conversation?', 'A share link is public to anyone who has it. Our server reads the conversation through it and does not keep it. When you have your PDF, you can delete the link in ChatGPT under Settings, Data controls. Text you paste never leaves your browser.'],
       ['Which paper sizes are there?', 'A4, Letter and Legal, upright or landscape. You find them under Page settings after the import.'],
       ['Is there a watermark?', 'No. Each page has a small “Made with Exportly” line in the footer, beside the page number.'],
-      ['Why is a picture missing?', 'ChatGPT does not include uploaded or generated pictures in a shared conversation. The PDF marks the place where each one was.']
+      ['Why is a picture missing?', 'Pictures from the web are included. Those you uploaded or ChatGPT generated are not in the shared conversation. The PDF marks the place where each one was.']
     ])}`
   },
   {

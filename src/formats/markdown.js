@@ -1,5 +1,6 @@
 /* Messages -> Markdown. ChatGPT already writes Markdown, so its text is kept as it is. */
 import { closesFence } from '../document/markdown.js';
+import { chartsAsTables } from '../document/chart.js';
 import { contentsOf, inlineText } from '../document/model.js';
 
 /* A person's message as a Markdown quote, keeping its lines, indentation and code. */
@@ -27,13 +28,13 @@ export function renderMarkdown(model) {
     const entries = contentsOf(model);
     if (entries.length) out.push('**Contents**', '', ...entries.map(({ block, depth }) => `${'  '.repeat(depth)}- ${inlineText(block.inline)}`), '');
   }
-  if (kind) return [...out, messages.map((message) => message.text.trim()).join('\n\n')].join('\n').trim() + '\n';
+  if (kind) return [...out, messages.map((message) => chartsAsTables(message.text.trim())).join('\n\n')].join('\n').trim() + '\n';
   messages.forEach((turn) => {
     if (turn.role === 'part') { out.push(turn.text.trim(), ''); return; }
     if (turn.role === 'user') {
       out.push(quoteUser(turn.text));
     } else {
-      out.push(turn.text.trim());
+      out.push(chartsAsTables(turn.text.trim()));
     }
     out.push('', '---', '');
   });

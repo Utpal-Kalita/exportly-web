@@ -89,10 +89,61 @@ Reply to: ${from || "no address given"}`, ...from && { reply_to: from } }),
   return { sent: true };
 }
 
+// src/document/chart.js
+var DRAWN = ["bar", "line", "area", "pie"];
+var words = (value) => typeof value === "string" || typeof value === "number" ? String(value).replace(/\s+/g, " ") : "";
+var NUMBER = new Intl.NumberFormat("en", { maximumFractionDigits: 6 });
+var amount = (value, { prefix, suffix }) => value === null ? "" : `${value < 0 ? "−" : ""}${prefix}${NUMBER.format(Math.abs(value))}${suffix}`;
+function readChart(content) {
+  if (typeof content === "string") {
+    try {
+      content = JSON.parse(content);
+    } catch (err) {
+      return null;
+    }
+  }
+  const { chartType, xKey, series, data, meta } = content || {};
+  if (typeof chartType !== "string" || typeof xKey !== "string" || !Array.isArray(series) || !Array.isArray(data)) return null;
+  if (!series.length || series.length > 12 || !data.length || data.length > 1e3 || [...series, ...data].some((entry) => !entry || typeof entry !== "object")) return null;
+  const read = series.map(({ dataKey, label, valuePrefix, valueSuffix }) => ({
+    label: words(label) || words(dataKey),
+    prefix: words(valuePrefix),
+    suffix: words(valueSuffix),
+    values: data.map((row) => typeof row[dataKey] === "number" && Number.isFinite(row[dataKey]) ? row[dataKey] : null)
+  }));
+  if (read.some(({ values }) => values.every((value) => value === null))) return null;
+  const type = chartType.toLowerCase();
+  const round = type !== "pie" || read.length === 1 && read[0].values.every((value) => value === null || value >= 0) && read[0].values.some((value) => value > 0) && data.length <= 12;
+  return { type, description: words(meta && (meta.title || meta.description)), labels: data.map((row) => words(row[xKey])), series: read, drawn: DRAWN.includes(type) && round };
+}
+function chartTable(chart) {
+  const row = (cells) => `| ${cells.map((cell) => cell.replace(/\\/g, "\\\\").replace(/\|/g, "\\|")).join(" | ")} |`;
+  const lines = [row(["", ...chart.series.map(({ label }) => label)]), row(["---", ...chart.series.map(() => "---:")])];
+  chart.labels.forEach((label, i) => lines.push(row([label, ...chart.series.map((entry) => amount(entry.values[i], entry))])));
+  return `${chart.description ? `*${chart.description.replace(/([\\*_`[\]])/g, "\\$1")}*
+
+` : ""}${lines.join("\n")}`;
+}
+function chartSource(content) {
+  const chart = readChart(content);
+  if (!chart) return null;
+  if (!chart.drawn) return chartTable(chart);
+  const text = JSON.stringify(typeof content === "string" ? JSON.parse(content) : content);
+  const fence = "`".repeat(Math.max(3, ...(text.match(/`+/g) || []).map((run) => run.length + 1)));
+  return `${fence}chart
+${text}
+${fence}`;
+}
+
 // src/import/chatgpt.js
 function stripMarkers(text) {
   return text.replace(/ ?\ue200([^\ue200\ue201]*)\ue201/g, (whole, body) => {
     const [kind, first = ""] = body.split("");
+    if (kind === "image_group") return `
+
+${NO_PICTURES}
+
+`;
     let label = kind === "url" ? first : "";
     if (kind === "entity") {
       try {
@@ -107,10 +158,66 @@ function stripMarkers(text) {
 function cleanText(text) {
   return stripMarkers(String(text || "")).replace(/\r\n/g, "\n");
 }
+var NO_CHART = "[Chart not included: ChatGPT did not hand over its data.]";
 var NO_IMAGE = "[Image not included: ChatGPT does not hand it over with the conversation.]";
+var NO_PICTURES = "[Pictures from the web not included: ChatGPT does not hand over their addresses.]";
+var hostOf = (url) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch (err) {
+    return "";
+  }
+};
+function picture(found, words2) {
+  const { thumbnail_url: small, content_url: full, url, image_search_query: query, title } = found && found.image_result || found || {};
+  const address = [small, full].find((entry) => /^https:\/\/[^\s"<>()]+$/.test(entry));
+  if (!address) return null;
+  const site = hostOf(url);
+  const plain = String(words2 || query || found && found.image_search_query || title || "").replace(/[[\]<>"\\*_`\s]+/g, " ").trim();
+  return `![${[plain, site && `(${site})`].filter(Boolean).join(" ")}](${address}${address.includes("#") ? "" : "#photo"})`;
+}
+function placePictures(text, metadata) {
+  const results = metadata.model_dil_v2?.appData?.opGenui?.componentResults || {};
+  const signs = Array.from(text);
+  const tags = (Array.isArray(metadata.genui_components) ? metadata.genui_components : []).filter((entry) => entry && Number.isInteger(entry.start_index)).sort((a, b) => b.start_index - a.start_index);
+  for (const { start_index: from, end_index: to, component_resolution_id: id, safe_urls: safe } of tags) {
+    const tag = signs.slice(from, to).join("");
+    if (!/^<[A-Z]\w*\b[\s\S]*>$/.test(tag)) continue;
+    if (/^<Chart\b/.test(tag)) {
+      const source = chartSource((/\bcontent=\{(\{[\s\S]*\})\}/.exec(tag) || [])[1]);
+      signs.splice(from, to - from, `
+
+${source || NO_CHART}
+
+`);
+      continue;
+    }
+    const query = (/\bquery="([^"]*)"/.exec(tag) || [])[1];
+    const addresses = (Array.isArray(safe) ? safe : []).map((entry) => entry && entry.url).filter((url) => typeof url === "string");
+    const copies = addresses.filter((url) => hostOf(url) === "images.openai.com");
+    const shown = results[id]?.state?.images;
+    const found = (Array.isArray(shown) ? shown : []).map((entry) => picture(entry, query)).filter(Boolean);
+    if (!found.length) found.push(picture({ thumbnail_url: copies[copies.length - 1], url: addresses.find((url) => !copies.includes(url)) }, query));
+    if (found[0]) signs.splice(from, to - from, `
+${found.join("\n\n")}
+`);
+  }
+  let out = signs.join("");
+  for (const entry of Array.isArray(metadata.content_references) ? metadata.content_references : []) {
+    if (!entry || entry.type !== "image_group" || !entry.matched_text) continue;
+    const found = (Array.isArray(entry.images) ? entry.images : []).map((image) => picture(image)).filter(Boolean);
+    if (found.length) out = out.replace(entry.matched_text, () => `
+
+${found.join("\n\n")}
+
+`);
+  }
+  return out;
+}
 function messageText(message) {
   const content = message && message.content || {};
   if (Array.isArray(content.parts)) {
+    if (content.parts.length === 1 && typeof content.parts[0] === "string") return placePictures(content.parts[0], message.metadata || {});
     return content.parts.map((part) => {
       if (typeof part === "string") return part;
       if (!part || typeof part !== "object") return "";
@@ -161,7 +268,8 @@ function collect(messages, tidy = (text) => text) {
   for (const message of messages) {
     const read = readMessage(message);
     if (read.skipped) skipped++;
-    const text = read.text && tidy(read.text).trim();
+    const widgets = message?.metadata?.genui_components?.length;
+    const text = read.text && (widgets ? stripWidgets : tidy)(read.text).trim();
     if (!text) continue;
     const last = turns[turns.length - 1];
     if (last && last.role === read.role) last.text += "\n\n" + text;
@@ -170,9 +278,10 @@ function collect(messages, tidy = (text) => text) {
   const notices = skipped ? ["ChatGPT’s working steps (searches, code runs, reasoning) are not part of the document."] : [];
   return { turns, notices };
 }
+var SILENT = /^(?:Icon|Spacer|Button|Divider|Link)$/;
 function stripWidgets(text) {
   const protectedLinks = [];
-  const hasWidgets = /<(box|row|col|column|stack|badge|card|widget|section)\b/.test(text);
+  const hasWidgets = /<(box|row|col|column|stack|badge|card|widget|section|grid|text)\b/.test(text);
   let working = String(text).replace(/<(https?:\/\/[^>\s]+)>|(?<!`)`[^`\n]+`(?!`)/g, (whole) => {
     protectedLinks.push(whole);
     return "\0LINK" + (protectedLinks.length - 1) + "\0";
@@ -197,7 +306,9 @@ function stripWidgets(text) {
 ` : `
 ${NO_IMAGE}
 `;
-    }).replace(/<(divider|br)\b[^>]*\/?>/g, "\n").replace(/<\/?(box|row|col|column|stack|badge|text|title|card|widget|section)\b[^>]*>/g, "\n").replace(/<[A-Za-z][A-Za-z0-9]*(\s[^<>]*)?\/>/g, "").replace(/<\/?[A-Za-z][A-Za-z0-9]*(\s[^<>]*)?>/g, "").split("\n").map((piece) => piece.replace(/[ \t]{2,}/g, " ").trim()).join("\n");
+    }).replace(/<(divider|br)\b[^>]*\/?>/g, "\n").replace(/<\/?(box|row|col|column|stack|badge|text|title|card|widget|section|grid)\b[^>]*>/g, "\n").replace(/<([A-Z]\w*)(?:\s[^<>]*)?\/>/g, (tag, kind) => SILENT.test(kind) ? "" : `
+${/chart|graph|plot/i.test(kind) ? NO_CHART : "[Part of this answer not included: ChatGPT draws it on its own page.]"}
+`).replace(/<[A-Za-z][A-Za-z0-9]*(\s[^<>]*)?\/>/g, "").replace(/<\/?[A-Za-z][A-Za-z0-9]*(\s[^<>]*)?>/g, "").split("\n").map((piece) => piece.replace(/[ \t]{2,}/g, " ").trim()).join("\n");
   }).join("\n");
   working = out.replace(/\n{3,}/g, "\n\n");
   return working.replace(/\u0000LINK(\d+)\u0000/g, (whole, index) => protectedLinks[Number(index)]);

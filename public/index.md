@@ -173,6 +173,6 @@ Usually the link was deleted, is private, or was copied in part. ChatGPT and Gem
 
 ### Why is a picture missing?
 
-Shared links do not give access to pictures that were uploaded or generated in the chat. The document marks the place where each one was.
+Pictures from the web that ChatGPT shows in an answer are included. Those that were uploaded or generated in the chat are not in the shared link. The document marks the place where each one was.
 
 This page: https://exportly.pages.dev/

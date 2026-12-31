@@ -126,6 +126,32 @@ test('shared posts keep inline code, comparisons, list nesting and pictures', ()
   assert.match(messages[0].text, /^Use `<div>` here\n- a\n {2}- b\n\n!\[A\]\(https:\/\/e\.org\/a\.png\)$/);
 });
 
+test('pictures from the web that ChatGPT found are placed where its answer shows them', () => {
+  const text = '## Animals \u{1f405}\n<box gap={3}>\n  <row>\n    <AsyncImage query="Tiger in a forest" maxWidth="116px"/>\n    <box flex="1">\n      **1. Tiger** \u{1f405}\n    </box>\n  </row>\n  <row>\n    <AsyncImage query="Red panda"/>\n    **2. Panda**\n  </row>\n  <AsyncImage query="Unknown"/>\n</box>';
+  const at = (query) => { const from = Array.from(text.slice(0, text.indexOf(`<AsyncImage query="${query}"`))).length; return { type: 'async_image', start_index: from, end_index: from + Array.from(/<AsyncImage[^>]*>/.exec(text.slice(text.indexOf(`<AsyncImage query="${query}"`)))[0]).length }; };
+  const copy = (name) => `https://images.openai.com/static-rsc-4/${name}?purpose=inline`;
+  const metadata = {
+    genui_components: [{ ...at('Tiger in a forest'), component_resolution_id: 'a' }, { ...at('Red panda'), safe_urls: [{ url: 'https://www.pandas.org/x' }, { url: copy('B') }] }, { ...at('Unknown'), safe_urls: [{ url: 'javascript:alert(1)' }] }],
+    model_dil_v2: { appData: { opGenui: { componentResults: { a: { state: { images: [{ url: 'https://e.org/tigers', thumbnail_url: copy('A'), title: 'Tigers' }] } } } } } }
+  };
+  const one = { ...node('assistant', [text]).message, metadata };
+  const expected = `## Animals \u{1f405}\n\n![Tiger in a forest (e.org)](${copy('A')}#photo)\n\n**1. Tiger** \u{1f405}\n\n![Red panda (pandas.org)](${copy('B')}#photo)\n\n**2. Panda**\n\n[Image not included: ChatGPT does not hand it over with the conversation.]`;
+  assert.equal(docFromPostShare({ post: { text: 'T', attachments: [{ messages: [one] }] } }).messages[0].text, expected);
+  assert.equal(docFromShare({ mapping: { a: { message: one } } }, 'x').messages[0].text, expected, 'a whole conversation too');
+});
+
+test('a row of pictures is included, or named when it is not there', () => {
+  const row = '\ue200image_group\ue202{"query":["tiger"]}\ue201';
+  const read = (metadata) => docFromShare({ mapping: { a: { message: { ...node('assistant', [`Look:\n\n${row}\n\nDone.`]).message, metadata } } } }, 'x').messages[0].text.replace(/\n+/g, '\n');
+  assert.match(read({}), /^Look:\n\[Pictures from the web not included.*\]\nDone\.$/);
+  assert.equal(read({ content_references: [{ type: 'image_group', matched_text: row, images: [{ image_result: { url: 'https://e.org/', title: 'Tiger', thumbnail_url: 'https://e.org/$&.jpg' } }] }] }), 'Look:\n![Tiger (e.org)](https://e.org/$&.jpg#photo)\nDone.');
+});
+
+test('a chart that ChatGPT draws itself is named, not dropped', () => {
+  const read = (text) => docFromPostShare({ post: { text: 'T', attachments: [{ messages: [node('assistant', [text]).message] }] } }).messages[0].text;
+  assert.equal(read('<box>\nSales\n<BarChart data={[1, 2]} title="Sales"/>\n<Icon name="x"/>\n</box>'), 'Sales\n\n[Chart not included: ChatGPT did not hand over its data.]');
+});
+
 test('citation markers are removed, named entities keep their name', () => {
   const text = 'Whales sing. \ue200cite\ue202turn0search4\ue202turn0news2\ue201 See \ue200entity\ue202["company","SAGE","publisher"]\ue201 now.';
   assert.equal(docFromShare({ mapping: { a: node('assistant', [text]) } }, 'x').messages[0].text, 'Whales sing. See SAGE now.');

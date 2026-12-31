@@ -1,4 +1,5 @@
 /* Document model -> a complete HTML page: the preview, and the layout the PDF is made from. */
+import { pictureShare } from '../document/settings.js';
 import { KATEX_SCALE, documentCss } from './html-style.js';
 import { highlight, languageName } from '../document/code.js';
 import { readMath } from '../document/math.js';
@@ -52,7 +53,9 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
       const text = esc(missingImageText(block, found));
       return `<${tag} class="missing">${text}${href ? ` <a href="${esc(href)}">${esc(href)}</a>` : ''}</${tag}>`;
     }
-    const img = `<img src="${found.url}" alt="${esc(block.alt)}" width="${found.width}" height="${found.height}">`;
+    const share = tag === 'span' ? 1 : pictureShare(model.theme, block.src);
+    const kind = !model.theme.pictures && /#photo$/.test(block.src) ? ' class="photo"' : share < 1 ? ` style="max-width:${share * 100}%"` : '';
+    const img = `<img${kind} src="${found.url}" alt="${esc(block.alt)}" width="${found.width}" height="${found.height}">`;
     return tag === 'span' ? img : `<figure>${img}${block.alt ? `<figcaption>${esc(block.alt)}</figcaption>` : ''}</figure>`;
   };
 

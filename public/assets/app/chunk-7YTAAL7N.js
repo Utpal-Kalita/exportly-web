@@ -96,6 +96,7 @@ p .katex,li .katex,td .katex{white-space:normal}
 
 figure{text-align:center}
 img{max-width:100%;max-height:${Math.round((n.height-n.top-n.bottom)*.72)}pt;width:auto;height:auto;object-fit:contain;vertical-align:middle}
+img.photo{max-height:190pt}
 td img{max-height:140pt}
 figcaption{margin-top:6pt;font-size:${r.small}pt;line-height:1.45;color:#${a}}
 .missing{border:.75pt dashed #${a};border-radius:${O}pt;padding:7pt 10pt;font-size:${r.small}pt;color:#${a}}

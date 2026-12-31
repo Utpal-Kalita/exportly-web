@@ -1,4 +1,5 @@
 /* Document model -> Word: real styles, numbered lists, tables, hyperlinks, pictures and Office Math. */
+import { pictureShare } from '../document/settings.js';
 import { highlight, languageName } from '../document/code.js';
 import { safeHref } from '../document/inline.js';
 import { readMath } from '../document/math.js';
@@ -78,7 +79,7 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
       item = { src: block.src, name: `image${media.length + 1}.${extension}`, extension, bytes: found.bytes };
       media.push(item);
     }
-    const scale = Math.min(0.75, room / found.width, (page.height - page.top - page.bottom - 90) / found.height); // 96 dpi to points
+    const scale = Math.min(0.75, room / found.width, (page.height - page.top - page.bottom - 90) / found.height, !theme.pictures && /#photo$/.test(block.src) ? 190 / found.height : Infinity); // 96 dpi to points
     const cx = Math.max(1, emu(found.width * scale));
     const cy = Math.max(1, emu(found.height * scale));
     const n = (picture.count = (picture.count || 0) + 1);
@@ -172,7 +173,7 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
     quote: (block, context) => (theme.note && !context.note && !context.question ? note(block, context) : blocks(block.blocks, { ...context, quote: true, left: (context.left || 0) + 14 })),
     rule: (block, context) => paragraph('', theme.band ? { ...context, left: (page.content - 54) / 2 } : context, { style: 'Rule', ...(theme.band ? { right: (page.content - 54) / 2 } : {}), border: `<w:pBdr><w:bottom w:val="single" w:sz="${theme.band ? 24 : 4}" w:space="1" w:color="${theme.band || line}"/></w:pBdr>` }),
     image: (block, context) => {
-      const xml = picture(block, room(context) - (context.left || 0));
+      const xml = picture(block, (room(context) - (context.left || 0)) * pictureShare(theme, block.src));
       if (!xml) {
         const href = safeHref(block.src);
         const text = run(missing(block)) + (href ? run(' ') + inline([{ text: href, href }]) : '');
