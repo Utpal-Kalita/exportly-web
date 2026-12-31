@@ -32,7 +32,11 @@ public/_worker.js            generated from functions/
 public/assets/app/           generated from src/
 public/assets/doc/           document fonts and KaTeX (see the licences there)
 public/assets/site/          the page's own style, font and pictures
-src/app.js                   import, choices, preview, export
+site/tools.mjs               the list of all tools: directory, search, start page, footer, sitemap
+src/tool.js, src/tools/      the small tools: a shared frame, a background worker, one page file per tool
+src/directory.js             search, categories, saved and recently used tools
+src/store.js                 choices kept in the browser; never a document
+src/app.js                   the document exporter: import, choices, preview, export
 src/editor.js                the document editor
 src/templates.js             example documents, also the pictures of the document types
 src/plan.js                  free or Pro
@@ -62,6 +66,17 @@ node tools/build-pictures.mjs  # regenerate the page's pictures from real export
 ```
 
 After a change to a style or a renderer, regenerate the samples and the pictures, and look at them.
+
+## Add a tool
+
+`site/tools.mjs` lists every tool. A tool is listed only when it works.
+
+1. Put its logic in `src/tools/<name>.js`, free of the DOM so that `test/tools.test.mjs` can test it. Heavy work becomes a job in `src/tools/worker.js`, which runs beside the page.
+2. Write `src/tools/<name>-page.js` with the parts from `src/tools/frame.js` (text and files coming in, status, copy, download) and add it to `PAGES` in `src/tool.js`. Its code loads only on its page.
+3. Add the entry to `site/tools.mjs`: text, interface, steps, questions, related tools. The build makes the page, its Markdown version and all links to it.
+4. Run `node tools/build.mjs`, then `node tools/build-pictures.mjs` for the preview picture.
+
+A tool that only sets up the document exporter for one use is a page in `site/landing.mjs` and a line in `LISTED`.
 
 ## "Made with Exportly"
 

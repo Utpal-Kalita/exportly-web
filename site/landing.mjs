@@ -4,14 +4,14 @@
  *   {{img path | alt | sizes}}   a picture from public/assets/site, with its size filled in */
 import { table } from './table.mjs';
 
-const steps = (heading, items) => `
+export const steps = (heading, items) => `
 <section class="how wrap">
   <h2>${heading}</h2>
   <ol>${items.map(([title, text]) => `
     <li><h3>${title}</h3><p>${text}</p></li>`).join('')}
   </ol>
 </section>`;
-const faq = (items) => `
+export const faq = (items) => `
 <section class="faq wrap" id="faq">
   <h2>Questions</h2>
   <div>${items.map(([question, answer]) => `
@@ -322,5 +322,44 @@ export const LANDING = [
       ['Can I add a cover picture?', 'Not yet. The cover shows the title. You can add a picture in the Word file.'],
       ['Can I use another style?', 'Yes. All six styles work with a cover, contents and chapters.']
     ])}`
+  },
+  {
+    path: '/markdown-to-pdf', name: 'Markdown to PDF', use: 'A PDF or Word file from Markdown text or an .md file',
+    title: 'Markdown to PDF: equations, tables and code | Exportly',
+    description: 'Convert Markdown to a PDF or Word file with real pages. Tables, LaTeX equations, code colours and task lists work. Free, and made in your browser.',
+    heading: 'Convert Markdown to PDF',
+    lede: 'Paste Markdown or open an .md file, choose a style and download a PDF with proper pages. Free, with no account.',
+    preset: { format: 'pdf', style: 'technical', import: 'text', details: 'none' },
+    pictures: ['styles/academic', 'styles/minimal', 'styles/technical'],
+    related: ['/chatgpt-to-pdf', '/chatgpt-to-word', '/word-counter', '/guides/export-equations-from-chatgpt'],
+    body: `${steps('How to turn Markdown into a PDF', [
+      ['Add the Markdown', 'Paste it, or choose an .md file. The first heading becomes the title of the document.'],
+      ['Set the pages', 'Choose one of six styles. Under Page settings you find paper, font, text size, margins, header and page numbers.'],
+      ['Download it', 'Export a PDF. The same document can also be a Word file.']])}
+<section class="split text wrap">
+  <h2>What Markdown it understands</h2>
+  <div>
+    <p>The Markdown that GitHub and most note apps use:</p>
+    ${table(['You write', 'You get'], [
+      ['<code># Title</code> to <code>###### Title</code>', 'Headings, PDF bookmarks and a table of contents if you want one'],
+      ['<code>- item</code>, <code>1. item</code>, <code>- [x] done</code>', 'Lists inside lists, and task lists with boxes'],
+      ['<code>| a | b |</code>', 'Tables that repeat their headings on the next page'],
+      ['<code>\`\`\`python</code>', 'Code with colours for its language'],
+      ['<code>$E = mc^2$</code> and <code>$$ ... $$</code>', 'Typeset equations, in Word as equations you can edit'],
+      ['<code>![text](https://...)</code>', 'Pictures from the web, if their site allows it'],
+      ['<code>&gt; quote</code>, <code>**bold**</code>, <code>[link](...)</code>', 'Quotes, emphasis and links that work in the PDF']])}
+  </div>
+</section>
+<section class="split text wrap">
+  <h2>What does not come along</h2>
+  <div>
+    <p>HTML inside the Markdown is not run, for safety. Pictures that are files on your computer, such as <code>![](images/plan.png)</code>, cannot be read from the text alone, so the document marks their place. The settings block between two <code>---</code> lines at the top of some files is left out, except for the title in it.</p>
+  </div>
+</section>${faq([
+      ['Is my file uploaded?', 'No. The Markdown is read and the PDF is made in your browser. If the text links to pictures on the web, your browser loads them from there.'],
+      ['Can I make a Word file instead?', 'Yes. Choose Word as the format. Headings, lists, tables and equations are real Word elements, so you can go on editing.'],
+      ['How do I start a new page?', 'Turn on “Start each main section on a new page” under Page settings. Every top-level section then begins on its own page.'],
+      ['Can I use my own CSS?', 'No. The document has one of six styles, and you can change the font, text size, margins and paper.'],
+      ['Does the PDF have a watermark?', 'There is no watermark over the page. A small “Made with Exportly” line is in the footer beside the page number. Word files do not have it.']])}`
   }
 ];

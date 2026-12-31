@@ -44,7 +44,7 @@ export function readExport(data) {
 }
 
 /* A chosen file -> the conversations in it, as from readExport. */
-export async function readFile(file) {
+export async function readFile(file, { whole = false } = {}) {
   if (file.size === 0) throw new Error('That file is empty.');
   const extension = (/\.([a-z0-9]+)$/i.exec(file.name) || ['', ''])[1].toLowerCase();
   let found;
@@ -62,8 +62,8 @@ export async function readFile(file) {
   } else if (file.size > MAX_FILE) throw new Error('That file is too large to open in a browser.');
   else if (extension === 'json') found = readExport(parse(await file.text()));
   else if (['md', 'markdown', 'txt'].includes(extension)) {
-    const conversation = parsePasted(await file.text(), { source: file.name });
-    if (conversation.title === 'Conversation') conversation.title = file.name.replace(/\.[^.]+$/, '');
+    const conversation = parsePasted(await file.text(), { source: file.name, whole });
+    if (['Conversation', 'Untitled document'].includes(conversation.title)) conversation.title = file.name.replace(/\.[^.]+$/, '');
     return [{ title: conversation.title, date: null, assistant: conversation.assistant, read: () => conversation }];
   } else throw new Error('Choose a .zip or .json data export from ChatGPT or Claude, or a .md or .txt file.');
   if (!found.length) throw new Error('No conversations were found in that file. Exportly reads data exports from ChatGPT and Claude.');

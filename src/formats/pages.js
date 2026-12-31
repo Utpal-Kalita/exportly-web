@@ -49,7 +49,8 @@ function placePages(model, doc) {
   removeForeignStyles(doc);
   const layout = readLayout(doc, model.theme.ink);
   const sheets = paginate(layout, (page.height - page.top - page.bottom) / PT);
-  const title = [...model.title].length > 70 ? [...model.title].slice(0, 69).join('').trimEnd() + '…' : model.title;
+  const named = model.options.headerText || model.title;
+  const title = [...named].length > 70 ? [...named].slice(0, 69).join('').trimEnd() + '…' : named;
   const header = layout.running(title);
 
   const credit = model.attribution && layout.running(ATTRIBUTION.text, 'attribution');

@@ -6,6 +6,8 @@ Exportly has no accounts, no analytics and no cookies, and it keeps no copy of y
 
 Text you paste, files you choose (including a data export from ChatGPT or Claude), the document preview and every PDF, Word or Markdown file you make. All of it is processed by your browser.
 
+Your browser also remembers a few choices on your device: page settings such as paper, font and the author's name, the tools you saved and the tools you used last. It never keeps the text of a document. You can empty the list of tools with “Clear this list”, and the page settings with “Reset settings”, or remove everything by clearing the site data in your browser.
+
 ## What passes through our server
 
 - A ChatGPT or Gemini share link you enter, and the public conversation behind it. The server asks ChatGPT or Gemini for it and passes the answer to your browser.

@@ -496,6 +496,128 @@ test('browser', options, async (t) => {
         assert.equal(await page.inputValue('[name=style-work]:checked'), 'academic');
       } finally { await agentic.close(); }
     }),
+    t.test('author, header text, text size and dates reach the PDF and the Word file, and lasting ones are remembered', async () => {
+      const context = await browser.newContext({ acceptDownloads: true, reducedMotion: 'reduce' });
+      const page = await newPage(context);
+      await page.goto('http://127.0.0.1:8795/markdown-to-pdf');
+      await page.fill('#text', `---\ntitle: Plan (draft)\n---\n# One\n\n${'Some text here. '.repeat(400)}\n\n# Two\n\nYou said:\n\nMore.`);
+      await page.click('#import');
+      await page.waitForSelector('.workspace:not([hidden])');
+      assert.equal(await page.inputValue('#title'), 'Plan (draft)');
+      const file = async (format) => {
+        await page.locator(`.format input[value=${format}]`).check({ force: true });
+        await page.click('#export');
+        await page.waitForSelector('#done:not([hidden])');
+        const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+        return readFileSync(await download.path());
+      };
+      const plain = readPdf(await file('pdf'));
+      assert.doesNotMatch(plain[0].text, /Exported|Source/, 'a Markdown file has no chat details');
+      await page.click('.settings summary');
+      await page.fill('#set-author', 'Zoë Example');
+      await page.fill('#set-header', 'Internal copy');
+      await page.selectOption('#set-size', 'large');
+      await page.selectOption('#set-margins', 'wide');
+      await page.check('[data-setting=breaks]');
+      await page.check('[data-setting=date]');
+      const bytes = await file('pdf');
+      const pages = readPdf(bytes);
+      assert.ok(pages.length > plain.length);
+      assert.match(pages[0].text, /Author.*Zoë Example.*Exported/);
+      assert.match(pages[1].text, /Internal copy/);
+      assert.ok(pages.at(-1).text.includes('Two') && !pages.at(-1).text.includes('Some text'), 'the second section has its own page');
+      assert.match(bytes.toString('latin1'), /\/Author /);
+      const word = await file('docx');
+      assert.match(unzip(word, 'docProps/core.xml'), /<dc:creator>Zoë Example</);
+      assert.match(unzip(word, 'word/header1.xml'), /Internal copy/);
+      assert.match(unzip(word, 'word/document.xml'), /Author[\s\S]*Zoë Example/);
+      await page.goto('http://127.0.0.1:8795/');
+      assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('exportly:settings'))), { size: 'large', margins: 'wide', author: 'Zoë Example' });
+      assert.equal(await page.inputValue('#set-author'), 'Zoë Example');
+      assert.equal(await page.inputValue('#set-header'), '', 'the header belongs to one document');
+      await context.close();
+    }),
+    t.test('tools are found by search and category, and saved and used ones are remembered', async () => {
+      const context = await browser.newContext({ reducedMotion: 'reduce' });
+      const page = await newPage(context);
+      await page.goto('http://127.0.0.1:8795/');
+      const shown = () => page.locator('#quick li:visible a').allTextContents();
+      assert.equal((await shown()).length, 6);
+      await page.fill('#quick-search', 'tweet');
+      assert.deepEqual(await shown(), ['Character counter']);
+      await page.fill('#quick-search', 'zzz');
+      assert.ok(await page.isVisible('#quick-none'));
+      await page.fill('#quick-search', 'minify');
+      await Promise.all([page.waitForURL('**/json-formatter'), page.press('#quick-search', 'Enter')]);
+      await page.click('#sample');
+      await page.waitForFunction(() => document.getElementById('output').value);
+      await page.goto('http://127.0.0.1:8795/word-counter');
+      await page.click('[data-actions] button >> nth=0');
+      assert.equal(await page.textContent('[data-actions] button >> nth=0'), 'Saved');
+      await page.goto('http://127.0.0.1:8795/tools');
+      assert.deepEqual(await page.evaluate(() => [getComputedStyle(document.body).opacity, getComputedStyle(document.body).display]), ['1', 'block'], 'the page can be seen');
+      const yours = page.locator('#yours li a');
+      assert.deepEqual(await yours.allTextContents(), ['Word counter', 'JSON formatter']);
+      await page.click('[data-category=study]');
+      assert.equal(await page.locator('[data-group] li:visible').count(), 2);
+      await page.click('[data-category=""]');
+      await page.fill('#directory-search', 'json');
+      assert.equal(await page.textContent('#directory-count'), '2 tools');
+      await page.click('#yours [data-star="/word-counter"]');
+      assert.deepEqual(await yours.allTextContents(), ['JSON formatter']);
+      await page.click('#forget');
+      assert.ok(await page.isHidden('#yours'));
+      await context.close();
+    }),
+    t.test('the small tools take text and files, show errors, and copy and download', async () => {
+      const context = await browser.newContext({ acceptDownloads: true, permissions: ['clipboard-read', 'clipboard-write'], viewport: { width: 390, height: 800 } });
+      const page = await newPage(context);
+      const problems = [];
+      const asked = [];
+      page.on('pageerror', (err) => problems.push(String(err)));
+      page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()); });
+      page.on('request', (request) => { if (request.method() !== 'GET' || request.url().includes('/api/')) asked.push(request.url()); });
+      await page.goto('http://127.0.0.1:8795/word-counter');
+      await page.fill('#input', 'One two three.');
+      await page.waitForFunction(() => document.getElementById('count-words').textContent === '3');
+      await page.setInputFiles('#open', { name: 'long.txt', mimeType: 'text/plain', buffer: Buffer.from('word '.repeat(1e6)) });
+      await page.waitForFunction(() => document.getElementById('count-words').textContent === '1,000,000');
+      assert.match(await page.textContent('#status'), /long\.txt \(5\.0 MB\)/);
+      await page.setInputFiles('#open', { name: 'x.pdf', mimeType: 'application/pdf', buffer: Buffer.from([0x25, 0x50, 0xff, 0x00, 0xfe]) });
+      await page.waitForSelector('#status[data-kind=error]');
+      await page.setInputFiles('#open', { name: 'big.txt', mimeType: 'text/plain', buffer: Buffer.alloc(21e6, 'a') });
+      await page.waitForFunction(() => /limit is 20/.test(document.getElementById('status').textContent));
+      await page.click('#clear');
+      await page.waitForFunction(() => document.getElementById('count-words').textContent === '0');
+
+      await page.goto('http://127.0.0.1:8795/character-counter');
+      await page.fill('#input', 'x'.repeat(281));
+      await page.waitForFunction(() => /^1 too many$/.test(document.querySelector('[data-count=post] .left').textContent));
+
+      await page.goto('http://127.0.0.1:8795/json-formatter');
+      await page.fill('#input', '{"b":1,"a":12345678901234567890}');
+      await page.waitForFunction(() => document.getElementById('output').value.includes('\n  "b": 1'));
+      await page.selectOption('#indent', 'none');
+      await page.check('#sort');
+      await page.waitForFunction(() => document.getElementById('output').value.startsWith('{"a"'));
+      await page.click('#copy');
+      assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '{"a":12345678901234567890,"b":1}');
+      const [download] = await Promise.all([page.waitForEvent('download'), page.click('#download')]);
+      assert.equal(readFileSync(await download.path(), 'utf8'), '{"a":12345678901234567890,"b":1}');
+      assert.equal(download.suggestedFilename(), 'data.min.json');
+
+      await page.goto('http://127.0.0.1:8795/json-validator');
+      await page.fill('#input', '{\n "a": 1,\n}');
+      await page.waitForSelector('#verdict[data-kind=bad]');
+      await page.click('.problem button');
+      assert.equal(await page.locator('#input').evaluate((field) => field.selectionStart), 9);
+      await page.fill('#input', '{"<img src=x onerror=alert(1)>": 1, "<img src=x onerror=alert(1)>": 2}');
+      await page.waitForSelector('#verdict[data-kind=good]');
+      assert.equal(await page.locator('#details img').count(), 0);
+      assert.match(await page.textContent('#details'), /more than once/);
+      assert.deepEqual([problems, asked], [[], []]);
+      await context.close();
+    }),
     t.test('the contact form sends a message, or offers an email with the same text', async () => {
       const page = await newPage(browser);
       await page.goto('http://127.0.0.1:8795/contact?topic=problem');

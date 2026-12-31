@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { ORIGIN, REDIRECTS } from '../site/config.mjs';
+import { TOOLS } from '../site/tools.mjs';
 import { inspectImage } from '../src/images.js';
 import { pages } from '../tools/build-site.mjs';
 import worker from '../public/_worker.js';
@@ -90,7 +91,8 @@ test('structured data is valid JSON, complete and says only what the page says',
     }
   }
   assert.ok(['WebSite', 'Organization', 'SoftwareApplication'].every((type) => kinds[type].has('index.html')));
-  assert.equal(kinds.BreadcrumbList.size, 9);
+  assert.equal(kinds.BreadcrumbList.size, 10 + TOOLS.length);
+  for (const { path, ui } of TOOLS) if (ui) assert.ok(kinds.WebApplication.has(`${path.slice(1)}.html`), path);
   assert.equal(kinds.Article.size, 8);
 });
 

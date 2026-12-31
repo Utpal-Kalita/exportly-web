@@ -129,7 +129,8 @@ export function renderHtml(model, { assets = '/assets/doc/' } = {}) {
 ${options.cover && model.kind ? `<p class="kind">${esc(model.kind)}</p>` : ''}
 <dl>
 ${options.source ? `<div><dt>Source</dt><dd>${sources}</dd></div>` : ''}
-<div><dt>Exported</dt><dd>${formatDate(model.exportedAt)}</dd></div>
+${options.author ? `<div><dt>Author</dt><dd>${esc(options.author)}</dd></div>` : ''}
+${options.date === false ? '' : `<div><dt>Exported</dt><dd>${formatDate(model.exportedAt)}</dd></div>`}
 </dl>
 </header>
 <main>

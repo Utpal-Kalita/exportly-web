@@ -255,7 +255,7 @@ export async function renderPdf(model, { doc, pages, headings }, onProgress = ()
   }
   const outline = file.outline(headings.map((heading) => ({ ...heading, page: pageIds[heading.page], y: page.height - heading.top + 6 })));
   const stamp = `D:${model.exportedAt.toISOString().replace(/[-:T]/g, '').slice(0, 14)}Z`;
-  const info = file.add(`<< /Title ${string(model.title)} /Subject ${string(`${model.options.source ? `${model.source.replace(/\n/g, ', ')}, exported` : 'Exported'} ${formatDate(model.exportedAt)}`)} /Creator (Exportly) /Producer (Exportly) /CreationDate (${stamp}) >>`);
+  const info = file.add(`<< /Title ${string(model.title)} ${model.options.author ? `/Author ${string(model.options.author)} ` : ''}${model.options.date === false ? '' : `/Subject ${string(`${model.options.source ? `${model.source.replace(/\n/g, ', ')}, exported` : 'Exported'} ${formatDate(model.exportedAt)}`)} `}/Creator (Exportly) /Producer (Exportly) /CreationDate (${stamp}) >>`);
   const bytes = file.finish({ pages: pageIds, outline, info, entries: headings.filter(({ entry }) => entry !== null).map((heading) => `/entry${heading.entry} [${pageIds[heading.page]} 0 R /XYZ 0 ${n(page.height - heading.top + 6)} 0]`), language: model.language || 'en' });
   if (missing.size && !written) throw new Error(NO_FONTS); // better no file than an empty-looking one
   return { blob: new Blob(bytes, { type: 'application/pdf' }), pages: pages.length, missing: [...missing] };

@@ -1,4 +1,4 @@
-/* Bundles the tool (src/app.js) and the server (functions/worker.js), and writes the pages (site/), into public/.
+/* Bundles the exporter (src/app.js), the small tools (src/tool.js), the lists of tools (src/directory.js) and the server (functions/worker.js), and writes the pages (site/), into public/.
  *
  *   node tools/build.mjs           write the bundles
  *   node tools/build.mjs --check   fail if the committed bundles are out of date */
@@ -13,7 +13,7 @@ const root = fileURLToPath(new URL('..', import.meta.url));
 const common = { absWorkingDir: root, bundle: true, format: 'esm', target: 'es2022', charset: 'utf8', write: false, legalComments: 'none', logLevel: 'warning' };
 const outputs = [
   ...(await build({ ...common, entryPoints: ['functions/worker.js'], outfile: 'public/_worker.js' })).outputFiles,
-  ...(await build({ ...common, entryPoints: ['src/app.js'], outdir: 'public/assets/app', splitting: true, minify: true, chunkNames: '[name]-[hash]' })).outputFiles,
+  ...(await build({ ...common, entryPoints: ['src/app.js', 'src/tool.js', 'src/directory.js', { in: 'src/tools/worker.js', out: 'worker' }].map((entry) => (entry.in ? entry : { in: entry, out: entry.slice(4, -3) })), outdir: 'public/assets/app', splitting: true, minify: true, chunkNames: '[name]-[hash]' })).outputFiles,
   ...Object.entries(pages()).map(([name, text]) => ({ path: publicFile(name), text, contents: Buffer.from(text) }))
 ];
 const app = join(root, 'public/assets/app');

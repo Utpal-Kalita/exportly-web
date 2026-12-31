@@ -1,7 +1,7 @@
 {
   "name": "Exportly",
   "short_name": "Exportly",
-  "description": "Turns conversations with ChatGPT, Gemini and Claude into PDF, Word and Markdown documents.",
+  "description": "Free tools that turn ideas and AI conversations into useful documents.",
   "start_url": "/",
   "display": "browser",
   "background_color": "#131517",

@@ -17,7 +17,7 @@ export function toMarkdown(html) {
     .replace(/<(svg|button|script|select|textarea|form|template)\b[\s\S]*?<\/\1>/g, '')
     .replace(/<pre><code>([\s\S]*?)<\/code><\/pre>/g, (_, code) => block(`\`\`\`\n${plain(code)}\n\`\`\``))
     .replace(/<table>([\s\S]*?)<\/table>/g, (_, table) => { const [head, ...body] = rows(table); return block([head, head.map(() => '---'), ...body].map((row) => `| ${row.join(' | ')} |`).join('\n')); })
-    .replace(/<(ul|ol)\b[^>]*>([\s\S]*?)<\/\1>/g, (_, kind, items) => block([...items.matchAll(/<li>([\s\S]*?)<\/li>/g)].map(([, item], i) => `${kind === 'ol' ? `${i + 1}.` : '-'} ${inline(item.replace(/<span>/, ': <span>').replace(/<\/h[23]>/, ': '))}`).join('\n')))
+    .replace(/<(ul|ol)\b[^>]*>([\s\S]*?)<\/\1>/g, (_, kind, items) => block([...items.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(([, item], i) => `${kind === 'ol' ? `${i + 1}.` : '-'} ${inline(item.replace(/<span>/, ': <span>').replace(/<\/h[23]>/, ': '))}`).join('\n')))
     .replace(/<blockquote>([\s\S]*?)<\/blockquote>/g, (_, quote) => block(`> ${inline(quote)}`))
     .replace(/<h([1-3])[^>]*>([\s\S]*?)<\/h\1>/g, (_, level, heading) => block(`${'#'.repeat(level)} ${inline(heading)}`))
     .replace(/<summary>([\s\S]*?)<\/summary>/g, (_, question) => block(`### ${inline(question)}`))
@@ -50,9 +50,11 @@ ${ORIGIN}/#link=https%3A%2F%2Fchatgpt.com%2Fshare%2FSHARE-ID
 
 The page opens with the link filled in. The person checks it and chooses "Import conversation". The part after \`#\` is not sent to the server when the page loads.`;
 
-export const llms = (landing, guides) => `# Exportly
+export const llms = (tools, guides) => `# Exportly
 
-> Exportly is a free website that turns conversations with ChatGPT, Gemini and Claude into well-designed PDF, Word and Markdown documents. It runs in the browser.
+> Exportly is a free website with tools that turn ideas and AI conversations into useful documents. The main one makes PDF, Word and Markdown documents from conversations with ChatGPT, Gemini and Claude. Everything runs in the browser.
+
+The document exporter:
 
 ${FACTS}
 
@@ -60,12 +62,17 @@ ${FACTS}
 
 ${LINK}
 
-The same works on every page listed under Tools and Guides. Each starts with the settings for its purpose.
+The same works on every page listed under Document tools and Guides. Each starts with the settings for its purpose.
 
-## Tools
+## Document tools
 
 - [Home](${ORIGIN}/index.md): what Exportly does, with questions and answers
-${landing.map(({ path, name, description }) => `- [${name}](${ORIGIN}${path}.md): ${description}`).join('\n')}
+- [All tools](${ORIGIN}/tools.md): every tool by category
+${tools.filter(({ ui }) => !ui).map(({ path, name, description }) => `- [${name}](${ORIGIN}${path}.md): ${description}`).join('\n')}
+
+## Text and data tools
+
+${tools.filter(({ ui }) => ui).map(({ path, name, description }) => `- [${name}](${ORIGIN}${path}.md): ${description}`).join('\n')}
 
 ## Guides
 

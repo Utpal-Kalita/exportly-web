@@ -37,6 +37,7 @@ Pick the page that fits the purpose. Each accepts `#link=`:
 - https://exportly.pages.dev/ai-study-notes: AI study notes. Key terms, topics and a revision summary.
 - https://exportly.pages.dev/ai-document-generator: AI document generator. Reports, proposals, papers and guides.
 - https://exportly.pages.dev/ai-to-ebook: AI to ebook. A cover, contents and chapters.
+- https://exportly.pages.dev/markdown-to-pdf: Markdown to PDF. A PDF or Word file from Markdown text or an .md file.
 
 ## If you control a browser
 

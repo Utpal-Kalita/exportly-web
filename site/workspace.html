@@ -42,12 +42,18 @@
           <label>Paper<select id="set-paper"></select></label>
           <label>Direction<select id="set-landscape"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
           <label>Font<select id="set-font"></select></label>
+          <label>Text size<select id="set-size"></select></label>
+          <label>Margins<select id="set-margins"></select></label>
         </div>
+        <label class="field">Author<input id="set-author" type="text" maxlength="120" autocomplete="name" placeholder="Left out if empty"></label>
+        <label class="field">Header text<input id="set-header" type="text" maxlength="120" autocomplete="off" placeholder="The document title"></label>
         <label class="option"><input type="checkbox" data-setting="cover"><span>Cover page</span></label>
         <label class="option"><input type="checkbox" data-setting="contents"><span>Table of contents</span></label>
+        <label class="option"><input type="checkbox" data-setting="breaks"><span>Start each main section on a new page</span></label>
         <label class="option"><input type="checkbox" data-setting="running"><span>Header and footer</span></label>
         <label class="option"><input type="checkbox" data-setting="pageNumbers"><span>Page numbers</span></label>
         <label class="option"><input type="checkbox" data-setting="source"><span>Link to the conversation</span></label>
+        <label class="option"><input type="checkbox" data-setting="date"><span>Date</span></label>
         <label class="option"><input type="checkbox" data-setting="images"><span>Pictures</span></label>
         <button type="button" class="plain" id="settings-reset" hidden>Reset settings</button>
       </details>

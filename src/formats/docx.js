@@ -215,10 +215,14 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
     return link ? inline([{ text: line, href: link }]) : run(line.charAt(0).toUpperCase() + line.slice(1));
   }).join('<w:r><w:br/></w:r>'); // the hanging indent lines them up
   const field = (name, shown = '1') => `<w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText xml:space="preserve"> ${name} </w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>${shown}</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r>`;
+  const details = [
+    ...(options.source ? [['Source', source]] : []), ...(options.author ? [['Author', run(options.author)]] : []),
+    ...(options.date === false ? [] : [['Exported', run(formatDate(model.exportedAt))]])
+  ];
+  if (!details.length) details.push(['', '']); // it carries the space and the line below the title
   let body = paragraph(run(model.title), {}, { style: options.cover ? 'CoverTitle' : 'Title', rtl: model.rtl }) +
     (options.cover && model.kind ? paragraph(run(model.kind), {}, { style: 'CoverKind' }) : '') +
-    (!options.source ? '' : paragraph(run('Source', { bold: true, colour: ink }) + run(theme.centred ? '  ' : '\t') + source, {}, { style: 'Details' })) +
-    paragraph(run('Exported', { bold: true, colour: ink }) + run(theme.centred ? '  ' : '\t') + run(formatDate(model.exportedAt)), {}, { style: 'DetailsLast' });
+    details.map(([name, value], i) => paragraph(name ? run(name, { bold: true, colour: ink }) + run(theme.centred ? '  ' : '\t') + value : '', {}, { style: i === details.length - 1 ? 'DetailsLast' : 'Details' })).join('');
   if (contents.length) {
     const levels = Math.max(...contents.map(({ depth }) => depth)) + Math.min(...contents.map(({ block }) => block.level));
     body += paragraph(run('Contents'), {}, { style: 'ContentsTitle', newPage: options.cover });
@@ -244,13 +248,14 @@ export async function renderDocx(model, loadAsset, { headings = [], band = 0 } =
   const document = `${XML}<w:document ${NS}><w:body>${body}<w:sectPr><w:headerReference w:type="default" r:id="${headerId}"/><w:headerReference w:type="first" r:id="${firstHeaderId}"/>` +
     `<w:footerReference w:type="default" r:id="${footerId}"/><w:footerReference w:type="first" r:id="${options.cover ? firstFooterId : footerId}"/><w:pgSz w:w="${tw(page.width)}" w:h="${tw(page.height)}"${page.width > page.height ? ' w:orient="landscape"' : ''}/>` +
     `<w:pgMar w:top="${tw(page.top)}" w:right="${tw(page.side)}" w:bottom="${tw(page.bottom)}" w:left="${tw(page.side)}" w:header="${tw(38)}" w:footer="${tw(38)}" w:gutter="0"/><w:titlePg/></w:sectPr></w:body></w:document>`;
-  const title = [...model.title].length > 80 ? [...model.title].slice(0, 79).join('') + '…' : model.title;
+  const heading = options.headerText || model.title;
+  const title = [...heading].length > 80 ? [...heading].slice(0, 79).join('') + '…' : heading;
   const overrides = { document: 'document.main', styles: 'styles', numbering: 'numbering', settings: 'settings', fontTable: 'fontTable', header1: 'header', header2: 'header', footer1: 'footer', footer2: 'footer' };
 
   const blob = await zip([
     { name: '[Content_Types].xml', data: `${XML}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="odttf" ContentType="application/vnd.openxmlformats-officedocument.obfuscatedFont"/>${['png', 'jpeg', 'gif'].map((e) => `<Default Extension="${e}" ContentType="image/${e}"/>`).join('')}${Object.entries(overrides).map(([part, type]) => `<Override PartName="/word/${part}.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.${type}+xml"/>`).join('')}<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>` },
     { name: '_rels/.rels', data: rels([{ id: 'rId1', type: 'officeDocument', target: 'word/document.xml' }, { id: 'rId2', full: 'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties', target: 'docProps/core.xml' }]) },
-    { name: 'docProps/core.xml', data: `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(model.title)}</dc:title><dc:creator>Exportly</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${model.exportedAt.toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
+    { name: 'docProps/core.xml', data: `${XML}<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:title>${esc(model.title)}</dc:title><dc:creator>${esc(options.author || 'Exportly')}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${model.exportedAt.toISOString().slice(0, 19)}Z</dcterms:created></cp:coreProperties>` },
     { name: 'word/document.xml', data: document },
     { name: 'word/_rels/document.xml.rels', data: rels(relations) },
     { name: 'word/styles.xml', data: styles(theme, model.language, options) },

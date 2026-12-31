@@ -130,14 +130,15 @@ await toWebp('chatgpt-chat-in-exportly-before-pdf-export', shot, 320, '-320');
 await tool.close();
 
 /* The previews of shared links. */
-for (const { name, heading, pictures } of SOCIAL) {
-  const size = heading.length > 42 ? 66 : 84;
+for (const { name, heading, text = '', pictures } of SOCIAL) {
+  const size = pictures.length ? (heading.length > 42 ? 66 : 84) : 124;
   await draw(`social/${name}.jpg`, 1200, 630, `
   .brand{position:absolute;left:64px;top:58px;display:flex;align-items:center;gap:14px;font-weight:600;font-size:34px;letter-spacing:-.015em}.brand img{width:50px}
-  h1{position:absolute;left:64px;bottom:58px;margin:0;width:610px;font-weight:600;font-size:${size}px;line-height:1.02;letter-spacing:-.04em;text-wrap:balance}
+  h1{position:absolute;left:64px;bottom:${text ? 128 : 58}px;margin:0;width:${pictures.length ? 610 : 1000}px;font-weight:600;font-size:${size}px;line-height:1.02;letter-spacing:-.04em;text-wrap:balance}
+  p{position:absolute;left:68px;bottom:58px;margin:0;font-size:40px;color:#c3c8cd}
   .page{position:absolute;width:380px;background:#fff;border-radius:3px;outline:6px solid #131517}`, `
   <div class="brand"><img src="/assets/site/mark.svg" alt="">Exportly</div>
-  <h1>${heading}</h1>
+  <h1>${heading}</h1>${text ? `<p>${text}</p>` : ''}
   ${pictures.map((path, i) => { const back = pictures.length - 1 - i; return `<img class="page" src="/assets/site/${path}.webp" alt="" style="right:${(pictures.length === 1 ? 80 : 110) - back * 130}px;top:${(pictures.length === 1 ? 90 : 168) - back * 62}px">`; }).join('\n  ')}`, { type: 'jpeg', quality: 84 });
 }
 

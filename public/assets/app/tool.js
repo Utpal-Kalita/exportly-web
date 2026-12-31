@@ -1,0 +1,1 @@
+var t={words:()=>import("./words-page-3G3PNRIJ.js"),characters:()=>import("./characters-page-3HVVBKQF.js"),json:()=>import("./json-page-7HIDGXEI.js")};t[document.getElementById("utility").dataset.tool]();

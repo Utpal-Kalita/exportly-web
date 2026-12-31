@@ -1,6 +1,8 @@
 # Exportly
 
-> Exportly is a free website that turns conversations with ChatGPT, Gemini and Claude into well-designed PDF, Word and Markdown documents. It runs in the browser.
+> Exportly is a free website with tools that turn ideas and AI conversations into useful documents. The main one makes PDF, Word and Markdown documents from conversations with ChatGPT, Gemini and Claude. Everything runs in the browser.
+
+The document exporter:
 
 - Free, without an account.
 - Reads: public share links from ChatGPT and Gemini; text copied from any assistant; data exports (.zip or .json) from ChatGPT and Claude; .md and .txt files.
@@ -24,17 +26,26 @@ https://exportly.pages.dev/#link=https%3A%2F%2Fchatgpt.com%2Fshare%2FSHARE-ID
 
 The page opens with the link filled in. The person checks it and chooses "Import conversation". The part after `#` is not sent to the server when the page loads.
 
-The same works on every page listed under Tools and Guides. Each starts with the settings for its purpose.
+The same works on every page listed under Document tools and Guides. Each starts with the settings for its purpose.
 
-## Tools
+## Document tools
 
 - [Home](https://exportly.pages.dev/index.md): what Exportly does, with questions and answers
+- [All tools](https://exportly.pages.dev/tools.md): every tool by category
 - [ChatGPT to PDF](https://exportly.pages.dev/chatgpt-to-pdf.md): Convert a ChatGPT conversation to a clean PDF. Paste the share link, choose one of six styles and download. Equations, code and tables stay intact.
 - [ChatGPT to Word](https://exportly.pages.dev/chatgpt-to-word.md): Export ChatGPT answers to an editable Word document. Headings, tables, code and equations arrive as real Word content that you can change.
 - [Gemini and Claude to PDF](https://exportly.pages.dev/ai-to-pdf.md): Save conversations from Gemini, Claude, ChatGPT and other AI assistants as a PDF. See what works for each one, and combine several in one document.
-- [AI study notes](https://exportly.pages.dev/ai-study-notes.md): Turn ChatGPT, Gemini or Claude answers into study notes with topics, key terms and a revision summary, or into a cheat sheet. Free PDF or Word file.
-- [AI document generator](https://exportly.pages.dev/ai-document-generator.md): Turn what ChatGPT, Gemini or Claude wrote into a finished report, proposal, research paper, guide or meeting notes. Edit it, then export PDF or Word.
+- [Markdown to PDF](https://exportly.pages.dev/markdown-to-pdf.md): Convert Markdown to a PDF or Word file with real pages. Tables, LaTeX equations, code colours and task lists work. Free, and made in your browser.
 - [AI to ebook](https://exportly.pages.dev/ai-to-ebook.md): Turn answers from ChatGPT, Gemini or Claude into an ebook with a cover, contents and chapters. Edit it, then download a PDF or Word file for free.
+- [AI document generator](https://exportly.pages.dev/ai-document-generator.md): Turn what ChatGPT, Gemini or Claude wrote into a finished report, proposal, research paper, guide or meeting notes. Edit it, then export PDF or Word.
+- [AI study notes](https://exportly.pages.dev/ai-study-notes.md): Turn ChatGPT, Gemini or Claude answers into study notes with topics, key terms and a revision summary, or into a cheat sheet. Free PDF or Word file.
+
+## Text and data tools
+
+- [Word counter](https://exportly.pages.dev/word-counter.md): Count the words, sentences and paragraphs of a text or file, see how long it takes to read or say aloud, and find the words you repeat most.
+- [Character counter](https://exportly.pages.dev/character-counter.md): Count characters with and without spaces, and see how much still fits in an X post, a text message, a LinkedIn post or a YouTube title.
+- [JSON formatter](https://exportly.pages.dev/json-formatter.md): Format JSON with two spaces, four spaces or tabs, sort its keys, or put it on one line. Long numbers stay exact, and nothing leaves your browser.
+- [JSON validator](https://exportly.pages.dev/json-validator.md): Check JSON and see the line, the column and the reason for an error in plain words. It also warns about names that are in an object twice.
 
 ## Guides
 

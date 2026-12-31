@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en" data-plan="free">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+<title>Word counter with reading time and top words | Exportly</title>
+<meta name="description" content="Count the words, sentences and paragraphs of a text or file, see how long it takes to read or say aloud, and find the words you repeat most.">
+<meta name="robots" content="index,follow,max-image-preview:large">
+<link rel="canonical" href="https://exportly.pages.dev/word-counter">
+<link rel="alternate" type="text/markdown" href="/word-counter.md">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Exportly">
+<meta property="og:locale" content="en">
+<meta property="og:url" content="https://exportly.pages.dev/word-counter">
+<meta property="og:title" content="Word counter with reading time and top words">
+<meta property="og:description" content="Count the words, sentences and paragraphs of a text or file, see how long it takes to read or say aloud, and find the words you repeat most.">
+<meta property="og:image" content="https://exportly.pages.dev/assets/site/social/word-counter.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Exportly: Word counter with reading time and top words">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Word counter with reading time and top words">
+<meta name="twitter:description" content="Count the words, sentences and paragraphs of a text or file, see how long it takes to read or say aloud, and find the words you repeat most.">
+<meta name="twitter:image" content="https://exportly.pages.dev/assets/site/social/word-counter.jpg">
+<meta name="theme-color" content="#131517">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/site/mark.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/site/icon-180.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="ai-catalog" href="/.well-known/ai-catalog.json">
+<link rel="preload" href="/assets/site/instrument-sans-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/assets/site/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/site/site.css">
+<script type="module" src="/assets/site/menu.js"></script>
+<script type="module" src="/assets/app/tool.js"></script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","@id":"https://exportly.pages.dev/word-counter#app","name":"Word counter","url":"https://exportly.pages.dev/word-counter","description":"Count the words, sentences and paragraphs of a text or file, see how long it takes to read or say aloud, and find the words you repeat most.","applicationCategory":"UtilitiesApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","isAccessibleForFree":true,"offers":{"@type":"Offer","price":0,"priceCurrency":"USD"},"publisher":{"@id":"https://exportly.pages.dev/#organization"}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Exportly","item":"https://exportly.pages.dev/"},{"@type":"ListItem","position":2,"name":"Tools","item":"https://exportly.pages.dev/tools"},{"@type":"ListItem","position":3,"name":"Word counter","item":"https://exportly.pages.dev/word-counter"}]},{"@type":"Organization","@id":"https://exportly.pages.dev/#organization","name":"Exportly","url":"https://exportly.pages.dev/","logo":"https://exportly.pages.dev/assets/site/icon-512.png","contactPoint":{"@type":"ContactPoint","contactType":"customer support","email":"utpaltech2003@gmail.com"}}]}</script>
+</head>
+<body class="utility">
+<a class="skip" href="#utility">Skip to the tool</a>
+<div class="dark">
+<header class="nav wrap">
+  <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
+  <button type="button" class="plain" id="menu" aria-expanded="false" aria-controls="site-nav">Menu</button>
+  <nav id="site-nav" aria-label="Main">
+    <a href="/tools">All tools</a>
+    <a href="/#template-gallery">Templates</a>
+    <a href="/guides">Guides</a>
+    <a href="/#faq">FAQ</a>
+  </nav>
+  <a class="private" href="/privacy"><svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path d="M8 1.2 2.8 3.1v4.2c0 3.3 2.1 6 5.2 7.5 3.1-1.5 5.2-4.2 5.2-7.5V3.1z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Made in your browser</a>
+</header>
+</div>
+<main>
+<div class="tool-bar wrap">
+  <nav class="crumbs" aria-label="Breadcrumb"><span><a href="/">Exportly</a> / </span><a href="/tools">Tools</a> / Word counter</nav>
+  <div data-actions="/word-counter"><button type="button" class="plain" aria-pressed="false">Save</button><button type="button" class="plain" aria-live="polite">Copy link</button></div>
+</div>
+<div id="opening" class="wrap">
+  <h1>Word counter</h1>
+  <p class="lede">Paste a text or open a file. The counts change as you type. Free, with no account.</p>
+</div>
+<noscript><p class="wrap">This tool works in your browser, so it needs JavaScript. Turn it on in your browser settings, then reload this page.</p></noscript>
+<section id="utility" class="wrap" data-tool="words" aria-label="Word counter">
+<div class="panes counter">
+  <div>
+  <div class="field-head">
+    <label for="input">Text</label>
+    <div><label class="open">Open a file<input type="file" id="open" accept=".txt,.md,.markdown,.csv,.html,.json,.srt,.tex,text/*"></label><button type="button" class="plain" id="sample">Example</button><button type="button" class="plain" id="clear" disabled>Clear</button></div>
+  </div>
+  <textarea id="input" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="status"></textarea>
+  <p id="status" role="status"></p>
+  </div>
+  <div class="result">
+  <dl class="counts">
+    <div><dt>Words</dt><dd id="count-words">0</dd></div>
+    <div><dt>Characters</dt><dd id="count-characters">0</dd></div>
+    <div><dt>Sentences</dt><dd id="count-sentences">0</dd></div>
+    <div><dt>Paragraphs</dt><dd id="count-paragraphs">0</dd></div>
+    <div><dt>To read</dt><dd id="count-reading">0</dd></div>
+    <div><dt>To say aloud</dt><dd id="count-aloud">0</dd></div>
+  </dl>
+    <div id="top" hidden><h2>Words you repeat</h2><ol id="top-words"></ol></div>
+  </div>
+</div>
+</section>
+<div id="about">
+<section class="how wrap">
+  <h2>How to count the words of a text</h2>
+  <ol>
+    <li><h3>Add the text</h3><p>Type, paste, or open a .txt or .md file. You can also drop the file on the page.</p></li>
+    <li><h3>Read the counts</h3><p>They change while you type, so you can shorten a text until it fits.</p></li>
+    <li><h3>Check your habits</h3><p>The list of repeated words shows what you may want to say in another way.</p></li>
+  </ol>
+</section>
+<section class="split text wrap">
+  <h2>How the words are counted</h2>
+  <div>
+    <p>A word is anything between two spaces that has a letter or a digit in it. “Well-known” and “don't” are one word each. Word and Google Docs count in the same way, so the numbers should be the same or very close.</p>
+    <p>Chinese, Japanese and Thai do not put spaces between words. There, your browser's own word list decides where a word ends, so treat the number as an estimate.</p>
+    <p>The times use average speeds of adults who read English: 238 words a minute in silence and 183 aloud. They come from <a href="https://doi.org/10.1016/j.jml.2019.104047">a review of 190 studies by Marc Brysbaert</a>. For a talk with pauses, plan more time.</p>
+  </div>
+</section>
+<section class="faq wrap" id="faq">
+  <h2>Questions</h2>
+  <div>
+    <details><summary>Is my text uploaded?</summary><p>No. The counting happens in your browser. The text is not sent anywhere and is gone when you close the page.</p></details>
+    <details><summary>Can I count the words of a PDF or Word file?</summary><p>Not here. This page reads plain text files such as .txt and .md. Copy the text out of the PDF or Word file and paste it.</p></details>
+    <details><summary>Which words are in the list of repeated words?</summary><p>Words of four letters or more that appear at least twice, at most ten of them. Short words such as “the” would otherwise always be at the top.</p></details>
+    <details><summary>How long can a text be?</summary><p>A file can have up to 20 MB, which is far more than a long book.</p></details>
+  </div>
+</section>
+<section class="related wrap">
+  <h2>Related</h2>
+  <ul>
+    <li><a href="/character-counter">Character counter</a><span>Characters, bytes and what still fits in a post</span></li>
+    <li><a href="/markdown-to-pdf">Markdown to PDF</a><span>A PDF or Word file from Markdown text or an .md file</span></li>
+    <li><a href="/ai-study-notes">AI study notes</a><span>Key terms, topics and a revision summary</span></li>
+  </ul>
+</section>
+</div>
+</main>
+<footer class="dark">
+  <div class="wrap">
+    <a class="brand" href="/"><img src="/assets/site/mark.svg" alt="" width="30" height="30">Exportly</a>
+    <nav aria-label="Tools"><a href="/chatgpt-to-pdf">ChatGPT to PDF</a><a href="/chatgpt-to-word">ChatGPT to Word</a><a href="/markdown-to-pdf">Markdown to PDF</a><a href="/ai-document-generator">AI document generator</a><a href="/word-counter">Word counter</a><a href="/json-formatter">JSON formatter</a><a href="/tools">All tools</a></nav>
+    <nav aria-label="Product"><a href="/#styles">Styles</a><a href="/#template-gallery">Templates</a><a href="/#how">How it works</a><a href="/guides">Guides</a></nav>
+    <nav aria-label="About"><a href="/privacy">Privacy policy</a><a href="/terms">Terms of service</a><a href="/contact">Contact us</a></nav>
+    <p>Exportly is independent and not affiliated with OpenAI, Anthropic or Google. ChatGPT is a trademark of OpenAI, Claude of Anthropic and Gemini of Google.</p>
+  </div>
+</footer>
+</body>
+</html>

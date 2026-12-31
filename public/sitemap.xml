@@ -1,12 +1,18 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://exportly.pages.dev/</loc></url>
+  <url><loc>https://exportly.pages.dev/tools</loc></url>
   <url><loc>https://exportly.pages.dev/chatgpt-to-pdf</loc></url>
   <url><loc>https://exportly.pages.dev/chatgpt-to-word</loc></url>
   <url><loc>https://exportly.pages.dev/ai-to-pdf</loc></url>
-  <url><loc>https://exportly.pages.dev/ai-study-notes</loc></url>
-  <url><loc>https://exportly.pages.dev/ai-document-generator</loc></url>
+  <url><loc>https://exportly.pages.dev/markdown-to-pdf</loc></url>
   <url><loc>https://exportly.pages.dev/ai-to-ebook</loc></url>
+  <url><loc>https://exportly.pages.dev/ai-document-generator</loc></url>
+  <url><loc>https://exportly.pages.dev/ai-study-notes</loc></url>
+  <url><loc>https://exportly.pages.dev/word-counter</loc></url>
+  <url><loc>https://exportly.pages.dev/character-counter</loc></url>
+  <url><loc>https://exportly.pages.dev/json-formatter</loc></url>
+  <url><loc>https://exportly.pages.dev/json-validator</loc></url>
   <url><loc>https://exportly.pages.dev/guides</loc></url>
   <url><loc>https://exportly.pages.dev/guides/save-chatgpt-conversation-as-pdf</loc><lastmod>2026-12-30</lastmod></url>
   <url><loc>https://exportly.pages.dev/guides/export-chatgpt-answers-to-word</loc><lastmod>2026-12-30</lastmod></url>

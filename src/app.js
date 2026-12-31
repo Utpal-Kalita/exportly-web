@@ -2,7 +2,7 @@
 import { count } from './count.js';
 import { draftMessages, originalDraft } from './document/draft.js';
 import { PURPOSES, arrange } from './document/purposes.js';
-import { DEFAULTS, FONTS, PAPER, applySettings, pageOptions } from './document/settings.js';
+import { DEFAULTS, FONTS, LASTING, MARGINS, PAPER, SIZES, applySettings, pageOptions, readSettings } from './document/settings.js';
 import { THEMES } from './document/themes.js';
 import { Editor } from './editor.js';
 import { FORMATS } from './formats/index.js';
@@ -12,6 +12,8 @@ import { offerTools } from './agent.js';
 import { addressIn, assistantOf, isBlank, linkProblem, parsePasted, readFile } from './import/index.js';
 import { combine, findSame } from './merge.js';
 import { SAMPLE } from './sample.js';
+import { mountActions } from './actions.js';
+import { load, save } from './store.js';
 import { TEMPLATES, templateDraft } from './templates.js';
 import { Viewer } from './viewer.js';
 
@@ -36,7 +38,7 @@ const state = {
   format: FORMATS.find(({ id }) => id === preset.format) || FORMATS[0],
   attribution: true, // only Pro can turn it off
   purpose: null, // a document type; null keeps the conversation as it was
-  settings: { ...DEFAULTS },
+  settings: { ...DEFAULTS, ...(preset.details === 'none' && { source: false, date: false }), ...readSettings(load('settings', {})) },
   title: null, // the visitor's own title, if they changed it
   drafts: new Map(), // document type -> { draft, first, past }, so that switching types keeps edits
   sources: [], // the imported conversations, in order
@@ -159,7 +161,7 @@ function setTheme(theme) {
 
 /* ---- document type ---- */
 
-const ORIGINAL = { id: 'original', name: 'Original conversation', use: 'Everything as it was, question by question' };
+const ORIGINAL = { id: 'original', ...(preset.import === 'text' ? { name: 'As written', use: 'Your Markdown, in its own order' } : { name: 'Original conversation', use: 'Everything as it was, question by question' }) };
 const pictureOf = (id) => (id === 'original' ? '/assets/site/styles/aesthetic.webp' : `/assets/site/templates/${TEMPLATES.find((template) => template.purpose === id).id}.webp`);
 $('types').append(...[ORIGINAL, ...Object.values(PURPOSES)].map(({ id, name, use }) => make('label', { className: 'type' },
   make('input', { type: 'radio', name: 'type', value: id, onchange: () => setPurpose(PURPOSES[id] || null) }),
@@ -213,9 +215,12 @@ function showHistory() {
 
 /* ---- settings ---- */
 
+const waiting = {}; // fields somebody is typing in
 const SELECTS = {
   paper: [['style', 'Set by the style'], ...Object.entries(PAPER).map(([id, [name]]) => [id, name])],
-  font: [['style', 'Set by the style'], ...FONTS.map(({ id, name }) => [id, name])]
+  font: [['style', 'Set by the style'], ...FONTS.map(({ id, name }) => [id, name])],
+  size: Object.entries(SIZES).map(([id, [name]]) => [id, name]),
+  margins: Object.entries(MARGINS).map(([id, [name]]) => [id, name])
 };
 for (const [key, choices] of Object.entries(SELECTS)) {
   $(`set-${key}`).append(...choices.map(([value, textContent]) => make('option', { value, textContent })));
@@ -223,10 +228,19 @@ for (const [key, choices] of Object.entries(SELECTS)) {
 }
 for (const input of document.querySelectorAll('[data-setting]')) input.onchange = () => setSetting(input.dataset.setting, input.checked);
 $('set-landscape').onchange = (event) => setSetting('landscape', event.target.value === 'landscape');
-$('settings-reset').onclick = () => { state.settings = { ...DEFAULTS }; showSettings(); if (state.conversation) changeDocument(); };
+for (const key of ['author', 'header']) {
+  $(`set-${key}`).oninput = (event) => {
+    const { value } = event.target;
+    outdated();
+    clearTimeout(waiting[key]);
+    waiting[key] = setTimeout(() => setSetting(key, value), 350);
+  };
+}
+$('settings-reset').onclick = () => { Object.values(waiting).forEach(clearTimeout); state.settings = { ...DEFAULTS }; save('settings', {}); showSettings(); if (state.conversation) changeDocument(); };
 
 function setSetting(key, value) {
   state.settings = { ...state.settings, [key]: value };
+  save('settings', Object.fromEntries(LASTING.filter((name) => state.settings[name] !== DEFAULTS[name]).map((name) => [name, state.settings[name]])));
   showSettings();
   if (state.conversation) changeDocument();
 }
@@ -234,7 +248,9 @@ function setSetting(key, value) {
 function showSettings() {
   const { settings } = state;
   const options = { ...settings, ...pageOptions(settings, state.purpose) };
-  for (const key of ['paper', 'font']) $(`set-${key}`).value = settings[key];
+  for (const key of Object.keys(SELECTS)) $(`set-${key}`).value = settings[key];
+  for (const key of ['author', 'header']) if (document.activeElement !== $(`set-${key}`)) $(`set-${key}`).value = settings[key];
+  $('set-header').disabled = !settings.running;
   $('set-landscape').value = settings.landscape ? 'landscape' : 'portrait';
   for (const input of document.querySelectorAll('[data-setting]')) input.checked = options[input.dataset.setting];
   document.querySelector('[data-setting=pageNumbers]').disabled = !settings.running;
@@ -330,8 +346,10 @@ function outdated() {
 
 /* ---- import ---- */
 
-const MODES = ['link', 'text', 'file'];
-let mode = 'link';
+const MODES = [...document.querySelectorAll('.tabs [role=tab]')].map((tab) => tab.id.slice(4)); // 'link', 'text' and 'file', in the order of the page
+const whole = preset.import === 'text'; // Markdown is one document, not a conversation
+if (whole) $('add').textContent = 'Add another document';
+let mode = MODES[0];
 function setMode(which, focus) {
   mode = which;
   $('picker').hidden = true;
@@ -403,7 +421,7 @@ const mayRebuild = () => !edited() || confirm('This puts the document together a
 $('add').onclick = () => {
   if (!mayRebuild()) return;
   $('add-dialog').append(document.querySelector('.import')); // the same form, in another place
-  setMode('link');
+  setMode(MODES[0]);
   $('sample').hidden = true;
   $('add-dialog').showModal();
 };
@@ -453,7 +471,7 @@ async function openFile(file) {
   setMode('file');
   setStatus('Reading the file…');
   try {
-    const found = await readFile(file);
+    const found = await readFile(file, { whole });
     setStatus('');
     if (found.length === 1) importFrom(async () => found[0].read());
     else pick(found);
@@ -548,6 +566,7 @@ async function importFrom(read, start = {}) {
     if (id !== state.importing) return;
     outdated();
     setStatus('');
+    document.dispatchEvent(new Event('tool-used'));
     if (adding) $('add-dialog').close();
     else await goTo('configure');
     if (start.edit) setEditing(true);
@@ -594,10 +613,16 @@ $('link-form').onsubmit = (event) => {
   } else {
     const text = $('text').value;
     if (isBlank(text)) { setStatus('Paste some text first.', 'error'); $('text').focus(); return; }
-    return importFrom(async () => parsePasted(text));
+    return importFrom(async () => parsePasted(text, { whole }));
   }
 };
-$('sample').onclick = () => importFrom(async () => SAMPLE);
+$('sample').onclick = () => {
+  if (!whole) return importFrom(async () => SAMPLE);
+  setMode('text');
+  const { text } = SAMPLE.messages.find(({ role }) => role === 'assistant');
+  $('text').value = /^# /.test(text) ? text : `# ${SAMPLE.title}\n\n${text}`;
+  return importFrom(async () => parsePasted($('text').value, { whole }));
+};
 
 $('paste-instead').onclick = () => setMode('text', true);
 $('restart').onclick = async () => {
@@ -610,7 +635,7 @@ $('restart').onclick = async () => {
   Object.assign(state, { sources: [], conversation: null, title: null, drafts: new Map() });
   outdated();
   await goTo('import');
-  setMode('link', true);
+  setMode(MODES[0], true);
 };
 
 /* ---- title ---- */
@@ -748,4 +773,5 @@ offerTools({
 setTheme(state.theme);
 setPurpose(PURPOSES[preset.purpose] || null);
 setFormat(state.format);
+mountActions();
 fillFromAddress();
