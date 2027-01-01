@@ -125,20 +125,8 @@ const footer = (home) => {
 /* ---- lists of tools ---- */
 
 const STAR = '<svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
-const toolItem = (tool, { star = true, hidden = false } = {}) => `
-      <li data-words="${escape(tool.words)}"${hidden ? ' hidden' : ''}><a href="${tool.path}">${tool.name}</a><span>${tool.use}</span>${star ? `<button type="button" data-star="${tool.path}" aria-pressed="false" aria-label="Save ${tool.name}">${STAR}</button>` : ''}</li>`;
-const quick = () => `
-<form id="quick" role="search">
-  <div class="quick-field"><label for="quick-search">Find a tool</label>
-  <input id="quick-search" type="search" placeholder="Try “Word” or “JSON”" autocomplete="off" spellcheck="false">
-  <p>Or <a href="#tool">import a conversation</a> right away.</p></div>
-  <div class="quick-list">
-    <h2 id="quick-heading" aria-live="polite">Start with one of these</h2>
-    <ul>${TOOLS.map((tool) => toolItem(tool, { star: false, hidden: !tool.pick })).join('')}
-    </ul>
-    <p id="quick-none" hidden>We do not have that yet. <a href="/contact">Tell us what you need</a>.</p>
-  </div>
-</form>`;
+const toolItem = (tool) => `
+      <li data-words="${escape(tool.words)}"><a href="${tool.path}">${tool.name}</a><span>${tool.use}</span><button type="button" data-star="${tool.path}" aria-pressed="false" aria-label="Save ${tool.name}">${STAR}</button></li>`;
 const directory = (search, level = 'h3') => `
 <div id="directory">${search ? `
   <div class="filters">
@@ -177,7 +165,7 @@ const related = (paths) => `
 </section>`;
 
 /* A page with the tool on it. */
-function toolPage({ path, heading, lede, pictures = [], preset = {}, about, home = false, opening = '', className = '', intro, bar = '', form = (html) => html, ...meta }) {
+function toolPage({ path, heading, lede, pictures = [], preset = {}, about, home = false, opening = '', className = '', intro, also = '', bar = '', form = (html) => html, ...meta }) {
   const attributes = Object.entries(preset).map(([key, value]) => ` data-${key}="${value}"`).join('');
   return `<!doctype html>
 <html lang="en" data-plan="free">
@@ -192,12 +180,16 @@ ${bar}<div id="tool" class="hero wrap" data-step="import">
   <div class="intro">
     ${intro || `<h1>${heading}</h1>
     <p class="lede">${lede}</p>`}
+    <div id="resume" hidden>
+      <p><strong id="resume-title"></strong><span id="resume-note"></span></p>
+      <button type="button" class="quiet" id="resume-open">Continue editing</button><button type="button" class="plain" id="resume-drop">Delete it</button>
+    </div>
   </div>
 
-${form(site('import.html'))}
+${form(site('import.html'))}${also}
 
 ${pictures.length ? `  <div class="fan${pictures.length === 1 ? ' one' : ''}" aria-hidden="true">
-${pictures.map((name) => `    ${img(`${name}.webp`, '', '(max-width: 1020px) 46vw, 480px', home ? '' : 'first')}`).join('\n')}
+${pictures.map((name) => `    ${img(`${name}.webp`, '', '(max-width: 1020px) 46vw, 480px', 'first')}`).join('\n')}
   </div>
 ` : ''}
 ${site('workspace.html')}
@@ -328,16 +320,10 @@ export function pages() {
       description: 'Free tools that turn your ideas and AI conversations into useful documents: ChatGPT to PDF and Word, Markdown to PDF, study notes, counters and JSON.',
       pictures: ['styles/technical', 'styles/professional', 'styles/aesthetic'],
       structured: data(WEBSITE, ORGANIZATION, APP),
-      opening: `
-<div id="opening" class="wrap"><div>
-  <h1>Free tools to turn your ideas and AI conversations into useful documents</h1>
-  <p class="lede">Make a PDF from a chat, study notes from an answer or a clean file from Markdown. Free, with no account, and made in your browser.</p>
-</div>${quick()}
-</div>
-`,
-      intro: `<h2>Your AI chats, beautifully documented</h2>
-    <p class="lede">Paste a ChatGPT or Gemini link, or text copied from Claude. Choose a style, edit the text and download a PDF, Word or Markdown file.</p>`,
-      about: `\n${site('home.html').replace('{{directory}}', () => directory(false))}`
+      heading: 'Your AI chats, beautifully documented',
+      lede: 'Paste a ChatGPT or Gemini link, or text copied from Claude. Choose a style, edit the text and download a PDF, Word or Markdown file. Free, with no account.',
+      also: '<p class="also">Here for something else? <a href="/ai-study-notes">Study notes</a> <a href="/markdown-to-pdf">Markdown to PDF</a> <a href="#tools">All tools</a></p>',
+      about: `\n${site('home.html').replace('{{directory}}', () => directory(true))}`
     }),
     'tools.html': `<!doctype html>
 <html lang="en">

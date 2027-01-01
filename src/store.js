@@ -1,4 +1,4 @@
-/* Small choices kept in this browser only: settings, favourites, recently used tools. Never a document.
+/* Small choices kept in this browser only: settings, favourites, recently used tools. The last edited document is in keep.js.
  * Storage can be full, switched off or edited by hand, so nothing may depend on it. */
 export function load(key, fallback) {
   try {

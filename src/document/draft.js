@@ -13,6 +13,8 @@ import { splitRow } from './inline.js';
 
 let last = 0;
 export const newId = () => `d${++last}`;
+/* After a document comes back from storage: new names must not repeat the ones in it. */
+export const skipIds = (drafts) => { for (const { sections } of drafts) for (const { id, blocks } of sections) for (const name of [id, ...blocks.map((block) => block.id)]) last = Math.max(last, Number(String(name).slice(1)) || 0); };
 export const newBlock = (source = '', type = 'paragraph') => ({ id: newId(), type, source });
 export const newSection = (fields = {}) => ({ id: newId(), level: 1, heading: '', role: 'assistant', included: true, blocks: [], ...fields });
 
@@ -39,6 +41,14 @@ export function originalDraft({ title, messages }) {
       return readSections(text, role).map((section) => ({ ...section, assistant, level: section.level && Math.min(6, section.level + parts) }));
     })
   };
+}
+
+/* The other way round: an edited original as a conversation again, for the document types to arrange. */
+export function editedConversation(conversation, draft) {
+  const parts = draft.sections.some(({ role }) => role === 'part') ? 1 : 0;
+  const sections = draft.sections.map((section) => (section.role === 'part' || !section.level ? section : { ...section, level: Math.max(1, section.level - parts) }));
+  const messages = draftMessages({ sections }).map((message) => (message.role === 'part' ? { ...message, text: message.text.replace(/^#+ /, '') } : message));
+  return messages.length ? { ...conversation, title: draft.title, messages } : conversation;
 }
 
 const sectionParts = (section) => [

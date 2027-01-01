@@ -1,10 +1,14 @@
-# Free tools to turn your ideas and AI conversations into useful documents
+# Your AI chats, beautifully documented
 
-Make a PDF from a chat, study notes from an answer or a clean file from Markdown. Free, with no account, and made in your browser.
+Paste a ChatGPT or Gemini link, or text copied from Claude. Choose a style, edit the text and download a PDF, Word or Markdown file. Free, with no account.
 
 ## Every tool, by what you want to do
 
 They share the same rules: free, no account, and your files are made on your device.
+
+Search the tools
+
+15 tools
 
 ### Your tools
 
@@ -46,6 +50,8 @@ Count, check and tidy up text and JSON.
 - [Character counter](https://exportly.pages.dev/character-counter): Characters, bytes and what still fits in a post
 - [JSON formatter](https://exportly.pages.dev/json-formatter): Indent, sort or shorten JSON
 - [JSON validator](https://exportly.pages.dev/json-validator): Find the exact place of an error
+
+We do not have that yet. [Tell us what you need](https://exportly.pages.dev/contact), and it may be next.
 
 ## One conversation, six ways to set it
 
@@ -161,7 +167,7 @@ PDFs have a small “Made with Exportly” line with a link in the footer of eac
 
 ### Is my conversation stored?
 
-No. Pasted text stays in your browser. A share link is read through our server, which passes the conversation on without keeping it. Anyone with a share link can open it, so delete the link in ChatGPT when you no longer need it.
+Not by us. Pasted text stays in your browser. If you edit a document, your browser keeps that one document on your device for 7 days, so that closing the page does not lose your work. You can delete it with “Delete it” on the start page. A share link is read through our server, which passes the conversation on without keeping it. Anyone with a share link can open it, so delete the link in ChatGPT when you no longer need it.
 
 ### Is there a limit?
 

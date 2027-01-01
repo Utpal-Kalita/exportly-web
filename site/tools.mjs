@@ -4,7 +4,7 @@
  *   category   a key of CATEGORIES
  *   words      what people may search for that the name and the description do not say
  *   blob       the page shows pictures from the visitor's own files
- *   pick       shown on the start page before anybody searches
+ *   pick       in the footer of every page
  *
  * The tools with an `ui` are small pages of their own (src/tools/). The others are the document exporter, set up for
  * one use (landing.mjs). */

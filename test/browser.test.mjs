@@ -387,6 +387,101 @@ test('browser', options, async (t) => {
       assert.deepEqual(problems, []);
       await context.close();
     }),
+    t.test('an edited document survives a reload and Start over, and only an edited one is kept', async () => {
+      const context = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
+      const page = await newPage(context);
+      const dialogs = [];
+      page.on('dialog', (dialog) => { dialogs.push(dialog.type()); dialog.accept(); });
+      const outside = [];
+      page.on('request', (request) => { if (request.method() !== 'GET') outside.push(request.url()); });
+      const area = (words) => page.locator(`#work-viewer .area[aria-label*="${words}"]`).first();
+      const opened = () => page.waitForSelector('.workspace:not([hidden])');
+      const inStore = () => page.evaluate(() => new Promise((resolve) => { const ask = indexedDB.open('exportly', 1); ask.onsuccess = () => { const get = ask.result.transaction('work').objectStore('work').get('last'); get.onsuccess = () => resolve(get.result ? get.result.name : null); }; }));
+      const settled = () => page.waitForTimeout(900);
+      await page.goto('http://127.0.0.1:8795/');
+      await page.click('#sample');
+      await opened();
+      await settled();
+      assert.equal(await inStore(), null, 'an import alone is not kept');
+      await page.click('#edit');
+      const chooser = page.waitForEvent('filechooser');
+      await page.click('#add-menu summary');
+      await page.click('#add-items button:text-is("Picture")');
+      const png = await page.evaluate(() => { const canvas = Object.assign(document.createElement('canvas'), { width: 60, height: 30 }); canvas.getContext('2d').fillRect(0, 0, 60, 30); return canvas.toDataURL('image/png').split(',')[1]; });
+      await (await chooser).setFiles({ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') });
+      await page.waitForSelector('.area[data-type=image]');
+      await area('Interest is').click();
+      await page.waitForSelector('.typing[data-ready]');
+      await page.keyboard.press('Control+End');
+      await page.keyboard.type(' Still typing.');
+      await settled();
+      await page.reload(); // in the middle of it
+      await page.waitForSelector('#resume:not([hidden])');
+      assert.deepEqual(dialogs, [], 'what is kept needs no warning');
+      await page.click('#resume-open');
+      await opened();
+      await page.click('#edit');
+      await page.waitForSelector('.area[data-type=image]');
+      await page.click('#more-menu summary');
+      await page.click('#edit-as');
+      const fields = () => page.$$eval('#editor textarea', (areas) => areas.map((entry) => entry.value).join('\n'));
+      assert.match(await fields(), /Still typing\./);
+      await page.click('#edit-done');
+
+      // another document type starts from the edits; its own edits are not in the others, and that is said
+      const type = async (id) => { await page.click('#type-open'); await page.locator(`[name=type][value=${id}]`).check({ force: true }); await page.click('#type-close'); };
+      await type('study');
+      await settled();
+      assert.ok(await page.isHidden('#type-note'));
+      await page.click('#edit');
+      await page.click('#more-menu summary');
+      await page.click('#edit-as');
+      assert.match(await fields(), /Still typing\./);
+      await page.locator('#editor textarea').first().fill('Only in the notes.');
+      await page.click('#edit-done');
+      await type('original');
+      await page.waitForSelector('#type-note:not([hidden])');
+      assert.match(await page.textContent('#type-note'), /Your edits in “Study notes” are not in this version/);
+      await page.click('#type-note button');
+      assert.equal(await page.textContent('#type-name'), 'Study notes');
+
+      await page.click('#restart');
+      await page.waitForSelector('#resume:not([hidden])');
+      assert.equal(await page.evaluate(() => document.activeElement.id), 'resume-open');
+      await page.click('#resume-open');
+      await opened();
+      assert.equal(await page.textContent('#type-name'), 'Study notes');
+      await page.click('#restart');
+      await page.click('#resume-drop');
+      assert.ok(await page.isHidden('#resume'));
+      assert.equal(await inStore(), null);
+      assert.deepEqual(outside, [], 'nothing is sent');
+      await context.close();
+    }),
+    t.test('a picture that cannot be opened and a template that cannot load say so where it happens', async () => {
+      const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+      const page = await newPage(context);
+      await page.route('**/assets/app/engine*', (route) => route.abort());
+      await page.goto('http://127.0.0.1:8795/');
+      const use = page.locator('#templates button').first();
+      await use.click();
+      await page.waitForSelector('.card-error:not([hidden])');
+      assert.ok(await page.locator('.card-error:not([hidden])').evaluate((error) => { const box = error.getBoundingClientRect(); return box.top > 0 && box.bottom < innerHeight; }));
+      assert.equal(await use.textContent(), 'Use template');
+      await page.unroute('**/assets/app/engine*');
+      await page.reload();
+      await use.click();
+      await page.waitForSelector('#work-viewer .area');
+      const chooser = page.waitForEvent('filechooser');
+      await page.click('#add-menu summary');
+      await page.click('#add-items button:text-is("Picture")');
+      await (await chooser).setFiles({ name: 'photo.heic', mimeType: 'image/heic', buffer: Buffer.from('not a picture') });
+      await page.waitForSelector('#edit-alert:not([hidden])');
+      assert.match(await page.textContent('#edit-alert'), /cannot open photo\.heic/);
+      await page.click('#edit-alert button');
+      assert.ok(await page.isHidden('#edit-alert'));
+      await context.close();
+    }),
     t.test('on a phone, text is changed in a panel of its own', async () => {
       const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
       const page = await newPage(context);
@@ -735,14 +830,15 @@ test('browser', options, async (t) => {
       const context = await browser.newContext({ reducedMotion: 'reduce' });
       const page = await newPage(context);
       await page.goto('http://127.0.0.1:8795/');
-      const shown = () => page.locator('#quick li:visible a').allTextContents();
-      assert.equal((await shown()).length, 6);
-      await page.fill('#quick-search', 'tweet');
+      assert.ok(await page.evaluate(() => document.querySelector('#import').getBoundingClientRect().bottom < innerHeight && document.querySelector('.fan').getBoundingClientRect().top < innerHeight), 'the import form and real pages come first');
+      const shown = () => page.locator('#directory [data-group] li:visible a').allTextContents();
+      assert.equal((await shown()).length, 15);
+      await page.fill('#directory-search', 'tweet');
       assert.deepEqual(await shown(), ['Character counter']);
-      await page.fill('#quick-search', 'zzz');
-      assert.ok(await page.isVisible('#quick-none'));
-      await page.fill('#quick-search', 'minify');
-      await Promise.all([page.waitForURL('**/json-formatter'), page.press('#quick-search', 'Enter')]);
+      await page.fill('#directory-search', 'zzz');
+      assert.ok(await page.isVisible('#directory-none'));
+      await page.fill('#directory-search', 'minify');
+      await Promise.all([page.waitForURL('**/json-formatter'), page.press('#directory-search', 'Enter')]);
       await page.click('#sample');
       await page.waitForFunction(() => document.getElementById('output').value);
       await page.goto('http://127.0.0.1:8795/word-counter');

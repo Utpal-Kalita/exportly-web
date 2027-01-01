@@ -55,43 +55,15 @@
 </div>
 
 <main>
-<div id="opening" class="wrap"><div>
-  <h1>Free tools to turn your ideas and AI conversations into useful documents</h1>
-  <p class="lede">Make a PDF from a chat, study notes from an answer or a clean file from Markdown. Free, with no account, and made in your browser.</p>
-</div>
-<form id="quick" role="search">
-  <div class="quick-field"><label for="quick-search">Find a tool</label>
-  <input id="quick-search" type="search" placeholder="Try “Word” or “JSON”" autocomplete="off" spellcheck="false">
-  <p>Or <a href="#tool">import a conversation</a> right away.</p></div>
-  <div class="quick-list">
-    <h2 id="quick-heading" aria-live="polite">Start with one of these</h2>
-    <ul>
-      <li data-words="export save download chat conversation gpt openai print"><a href="/chatgpt-to-pdf">ChatGPT to PDF</a><span>A PDF with real pages from a share link</span></li>
-      <li data-words="docx microsoft google docs export chat conversation gpt edit"><a href="/chatgpt-to-word">ChatGPT to Word</a><span>A .docx file you can edit, with real equations</span></li>
-      <li data-words="claude gemini chatgpt copilot conversation export" hidden><a href="/ai-to-pdf">Gemini and Claude to PDF</a><span>Every assistant, alone or together</span></li>
-      <li data-words="md readme convert docx word export"><a href="/markdown-to-pdf">Markdown to PDF</a><span>A PDF or Word file from Markdown text or an .md file</span></li>
-      <li data-words="book chapters cover several conversations" hidden><a href="/ai-to-ebook">AI to ebook</a><span>A cover, contents and chapters</span></li>
-      <li data-words="report proposal research paper meeting notes template cheat sheet guide"><a href="/ai-document-generator">AI document generator</a><span>Reports, proposals, papers and guides</span></li>
-      <li data-words="learn exam revision summary student school university" hidden><a href="/ai-study-notes">AI study notes</a><span>Key terms, topics and a revision summary</span></li>
-      <li data-words="combine join merge concatenate append pdf files together"><a href="/pdf-merger">PDF merger</a><span>Several PDF files in one, in your order</span></li>
-      <li data-words="split extract pages separate cut remove delete reorder pdf" hidden><a href="/pdf-splitter">PDF splitter</a><span>Take pages out, or cut a PDF into parts</span></li>
-      <li data-words="compress reduce size shrink optimise smaller email upload limit pdf"><a href="/pdf-compressor">PDF compressor</a><span>A smaller PDF for email and uploads</span></li>
-      <li data-words="jpg jpeg png webp heic photo picture scan convert to pdf" hidden><a href="/images-to-pdf">Images to PDF</a><span>Photos and scans as the pages of one PDF</span></li>
-      <li data-words="count essay length characters paragraphs speech minutes" hidden><a href="/word-counter">Word counter</a><span>Words, sentences and reading time</span></li>
-      <li data-words="count letters length twitter tweet x sms instagram linkedin youtube limit bytes utf-8" hidden><a href="/character-counter">Character counter</a><span>Characters, bytes and what still fits in a post</span></li>
-      <li data-words="beautify pretty print minify indent developer api code" hidden><a href="/json-formatter">JSON formatter</a><span>Indent, sort or shorten JSON</span></li>
-      <li data-words="check lint syntax error parse invalid developer api" hidden><a href="/json-validator">JSON validator</a><span>Find the exact place of an error</span></li>
-    </ul>
-    <p id="quick-none" hidden>We do not have that yet. <a href="/contact">Tell us what you need</a>.</p>
-  </div>
-</form>
-</div>
-
 <div class="dark">
 <div id="tool" class="hero wrap" data-step="import">
   <div class="intro">
-    <h2>Your AI chats, beautifully documented</h2>
-    <p class="lede">Paste a ChatGPT or Gemini link, or text copied from Claude. Choose a style, edit the text and download a PDF, Word or Markdown file.</p>
+    <h1>Your AI chats, beautifully documented</h1>
+    <p class="lede">Paste a ChatGPT or Gemini link, or text copied from Claude. Choose a style, edit the text and download a PDF, Word or Markdown file. Free, with no account.</p>
+    <div id="resume" hidden>
+      <p><strong id="resume-title"></strong><span id="resume-note"></span></p>
+      <button type="button" class="quiet" id="resume-open">Continue editing</button><button type="button" class="plain" id="resume-drop">Delete it</button>
+    </div>
   </div>
 
   <section class="import" aria-label="Import a conversation">
@@ -130,12 +102,12 @@
     </form>
     <div id="status" role="status"></div>
     <button type="button" class="quiet" id="paste-instead" hidden>Paste the text instead</button>
-  </section>
+  </section><p class="also">Here for something else? <a href="/ai-study-notes">Study notes</a> <a href="/markdown-to-pdf">Markdown to PDF</a> <a href="#tools">All tools</a></p>
 
   <div class="fan" aria-hidden="true">
-    <img src="/assets/site/styles/technical.webp" srcset="/assets/site/styles/technical-320.webp 320w, /assets/site/styles/technical.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" loading="lazy" decoding="async">
-    <img src="/assets/site/styles/professional.webp" srcset="/assets/site/styles/professional-320.webp 320w, /assets/site/styles/professional.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" loading="lazy" decoding="async">
-    <img src="/assets/site/styles/aesthetic.webp" srcset="/assets/site/styles/aesthetic-320.webp 320w, /assets/site/styles/aesthetic.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" loading="lazy" decoding="async">
+    <img src="/assets/site/styles/technical.webp" srcset="/assets/site/styles/technical-320.webp 320w, /assets/site/styles/technical.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" decoding="async">
+    <img src="/assets/site/styles/professional.webp" srcset="/assets/site/styles/professional-320.webp 320w, /assets/site/styles/professional.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" decoding="async">
+    <img src="/assets/site/styles/aesthetic.webp" srcset="/assets/site/styles/aesthetic-320.webp 320w, /assets/site/styles/aesthetic.webp 720w" sizes="(max-width: 1020px) 46vw, 480px" alt="" width="720" height="1018" decoding="async">
   </div>
 
   <section class="workspace" aria-labelledby="work-title" hidden>
@@ -163,6 +135,7 @@
         <button type="button" id="revert" disabled>Revert to original</button>
       </div></details>
       <button type="button" class="primary" id="edit-done">Done</button>
+      <div id="edit-alert" role="alert" hidden><p></p><button type="button" class="tool">Close</button></div>
     </div>
     <div class="editing">
       <label class="editing-title"><span class="hidden">Document title</span><input id="edit-title" type="text" maxlength="300" autocomplete="off"></label>
@@ -171,6 +144,7 @@
     <div class="controls">
       <ul id="notices" hidden></ul>
       <button type="button" class="setting-row" id="type-open" aria-haspopup="dialog"><span class="label">Document type</span><span id="type-name"></span></button>
+      <p id="type-note" role="status" hidden><span></span> <button type="button" class="plain"></button></p>
       <fieldset class="strip"><legend class="label">Style</legend><div data-styles="work"></div></fieldset>
       <fieldset class="formats"><legend class="label">Format</legend><div id="formats"></div></fieldset>
       <details class="settings">
@@ -222,6 +196,11 @@
     <p>They share the same rules: free, no account, and your files are made on your device.</p>
   </div>
 <div id="directory">
+  <div class="filters">
+    <div><label class="hidden" for="directory-search">Search the tools</label><input id="directory-search" type="search" placeholder="Search the tools" autocomplete="off" spellcheck="false"></div>
+    <div role="group" aria-label="Category"><button type="button" data-category="" aria-pressed="true">All</button><button type="button" data-category="documents" aria-pressed="false">Documents</button><button type="button" data-category="pdf" aria-pressed="false">PDF files</button><button type="button" data-category="study" aria-pressed="false">AI and study</button><button type="button" data-category="data" aria-pressed="false">Text and data</button></div>
+    <p id="directory-count" role="status">15 tools</p>
+  </div>
   <section id="yours" class="tool-group" aria-labelledby="yours-title" hidden>
     <div><h3 id="yours-title">Your tools</h3><p>Saved and recently used. Only this browser knows them.</p><button type="button" class="plain" id="forget">Clear this list</button></div>
     <ul></ul>
@@ -261,6 +240,7 @@
       <li data-words="check lint syntax error parse invalid developer api"><a href="/json-validator">JSON validator</a><span>Find the exact place of an error</span><button type="button" data-star="/json-validator" aria-pressed="false" aria-label="Save JSON validator"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
     </ul>
   </section>
+  <p id="directory-none" hidden>We do not have that yet. <a href="/contact">Tell us what you need</a>, and it may be next.</p>
 </div>
 </section>
 
@@ -346,7 +326,7 @@
     <details><summary>What do the document types do?</summary><p>They put your conversation in the order a study note, report or guide usually has, and leave out the chat labels. This follows fixed rules in your browser; no AI rewrites your text. If your conversation has no conclusion or references, the document has none either, and Exportly tells you.</p></details>
     <details><summary>Can I change the text before I export?</summary><p>Yes. Choose Edit document, then click any text, table or picture on the page and change it there. You can also add, move, copy and delete parts, and set the size of a picture. Undo takes back single steps, and Revert to original brings everything back.</p></details>
     <details><summary>Does Exportly add anything to my document?</summary><p>PDFs have a small “Made with Exportly” line with a link in the footer of each page, beside the page number. There is no watermark, and Word and Markdown files have no such line.</p></details>
-    <details><summary>Is my conversation stored?</summary><p>No. Pasted text stays in your browser. A share link is read through our server, which passes the conversation on without keeping it. Anyone with a share link can open it, so delete the link in ChatGPT when you no longer need it.</p></details>
+    <details><summary>Is my conversation stored?</summary><p>Not by us. Pasted text stays in your browser. If you edit a document, your browser keeps that one document on your device for 7 days, so that closing the page does not lose your work. You can delete it with “Delete it” on the start page. A share link is read through our server, which passes the conversation on without keeping it. Anyone with a share link can open it, so delete the link in ChatGPT when you no longer need it.</p></details>
     <details><summary>Is there a limit?</summary><p>A conversation can have up to 3 million characters and 80 pictures of up to 8 MB each. If something is left out, the document says so where it was.</p></details>
     <details><summary>Why did my import fail?</summary><p>Usually the link was deleted, is private, or was copied in part. ChatGPT and Gemini also turn away some requests for a while. Try again in a few minutes, or switch to Pasted text and use the copy button under the answer.</p></details>
     <details><summary>Why is a picture missing?</summary><p>Pictures from the web that ChatGPT shows in an answer are included. Those that were uploaded or generated in the chat are not in the shared link. The document marks the place where each one was.</p></details>

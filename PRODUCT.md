@@ -25,6 +25,7 @@ Better-looking documents. The export is a designed document with real pages, typ
 ## Capabilities and Constraints
 - **Free, with no sign-up.** Every tool works without an account or payment. (Confirmed)
 - **Files stay in the browser.** Pasted text and chosen files are never uploaded. Only share links, and pictures whose host refuses direct access, pass through the server, which stores nothing. (Confirmed)
+- The last edited document is kept in the person's own browser for 7 days, so that work survives a reload. It is never sent anywhere, and they can delete it.
 - Editing happens on the finished pages. Content stays in reading order, with no free placement, so that PDF, Word and Markdown can all follow.
 - The preview is the exported page: both are drawn from the same list.
 - Exported documents are always light.

@@ -18,6 +18,7 @@ pasted text ─────────┴─ conversation ─ document model �
 
 - **A draft in between.** `draft.js` keeps an import as sections and blocks of Markdown. Document types (`purposes.js`) arrange it by rules, using only words from the conversation; the editor changes it; `settings.js` adjusts the page. The original is never changed.
 - **Editing on the page.** Each part of a page knows the block it came from. `page-editor.js` selects, moves and sizes parts, `page-typing.js` lets one part be typed in with the document's own styles, `write.js` turns it back into Markdown and `edit.js` changes the draft. Content stays in the flow of the document, so the PDF, Word and Markdown files all follow.
+- **The last edited document stays on the device.** `keep.js` holds one document in IndexedDB for 7 days, so a reload or Start over loses nothing. An import that nobody edited is not kept.
 - **One model.** `src/document/` parses messages into blocks and inline tokens. Every format renders from it.
 - **One page list.** The browser lays the document out in a hidden frame that cannot run scripts. `pages.js` divides the result into pages. The PDF and the preview draw that same list, so the preview is the exported page.
 - **One set of styles.** `themes.js` holds the six styles, used by the PDF, the Word file and the previews.

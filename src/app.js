@@ -1,6 +1,6 @@
 /* The page: import a conversation, choose type, style and format, edit if wanted, export, download. */
 import { count } from './count.js';
-import { draftMessages, originalDraft } from './document/draft.js';
+import { draftMessages, editedConversation, originalDraft, skipIds } from './document/draft.js';
 import { PURPOSES, arrange } from './document/purposes.js';
 import { DEFAULTS, FONTS, LASTING, MARGINS, PAPER, PICTURES, SIZES, applySettings, pageOptions, readSettings } from './document/settings.js';
 import { THEMES } from './document/themes.js';
@@ -13,6 +13,7 @@ import { addressIn, assistantOf, isBlank, linkProblem, parsePasted, readFile } f
 import { combine, findSame } from './merge.js';
 import { SAMPLE } from './sample.js';
 import { mountActions } from './actions.js';
+import { dropWork, keepWork, keptWork } from './keep.js';
 import { load, save } from './store.js';
 import { TEMPLATES, templateDraft } from './templates.js';
 import { Viewer } from './viewer.js';
@@ -40,7 +41,7 @@ const state = {
   purpose: null, // a document type; null keeps the conversation as it was
   settings: { ...DEFAULTS, ...(preset.details === 'none' && { source: false, date: false }), ...readSettings(load('settings', {})) },
   title: null, // the visitor's own title, if they changed it
-  drafts: new Map(), // document type -> { draft, first, past, future }, so that switching types keeps edits
+  drafts: new Map(), // document type -> { draft, first, from, past, future }, so that switching types keeps edits
   sources: [], // the imported conversations, in order
   conversation: null, // all of them as one: { title, source, messages, notices, images, exportedAt }
   importing: 0, // only the latest import may show its result
@@ -87,14 +88,27 @@ const work = new Preview(() => workDocument(), [new Viewer($('work-viewer')), ne
 });
 let pageEditor = null; // page-editor.js, once somebody edits
 
-/* The draft for the current document type, made when it is first needed. */
+/* The draft for the current document type, made when it is first needed. A type is arranged from the
+ * original with its edits (`from`), and arranged again when those change, unless it has edits of its own. */
+const typeKey = () => (state.purpose ? state.purpose.id : 'original');
 function current() {
-  const key = state.purpose ? state.purpose.id : 'original';
-  if (!state.drafts.has(key)) {
-    const draft = state.purpose ? arrange(state.conversation, state.purpose) : originalDraft(state.conversation);
-    state.drafts.set(key, { draft, first: draft, past: [], future: [] });
+  const key = typeKey();
+  const { conversation, drafts, purpose } = state;
+  const original = drafts.get('original');
+  const from = purpose && original && original.draft !== original.first ? original.draft : null;
+  const entry = drafts.get(key);
+  if (!entry || (purpose && entry.draft === entry.first && (entry.from || null) !== from)) {
+    const draft = purpose ? arrange(from ? editedConversation(conversation, from) : conversation, purpose) : originalDraft(conversation);
+    drafts.set(key, { draft, first: draft, from, past: [], future: [] });
   }
-  return state.drafts.get(key);
+  return drafts.get(key);
+}
+/* The document type with the latest edits that this document does not have, if there is one. */
+function editsElsewhere() {
+  const { from } = current();
+  const others = [...state.drafts].filter(([key, { draft, first }]) => key !== typeKey() && draft !== first && !(key === 'original' && draft === from));
+  const latest = others.sort(([, a], [, b]) => (b.at || 0) - (a.at || 0))[0];
+  return latest ? PURPOSES[latest[0]] || ORIGINAL : null;
 }
 const title = () => state.title || current().draft.title;
 
@@ -207,6 +221,12 @@ function describe(model, laid) {
   if (draft.missing.length) notices.push(`Not found in the conversation, so not in the document: ${draft.missing.map((name) => name.toLowerCase()).join(', ')}.`);
   $('notices').replaceChildren(...notices.map((notice) => make('li', { textContent: notice })));
   $('notices').hidden = !notices.length;
+  const other = editsElsewhere();
+  $('type-note').hidden = !other;
+  if (other) {
+    $('type-note').firstElementChild.textContent = `Your edits in “${other.name}” are not in this version.`;
+    Object.assign($('type-note').lastElementChild, { textContent: 'Go back to them', onclick: () => { setPurpose(other === ORIGINAL ? null : other); $('type-open').focus(); } });
+  }
   showHistory();
 }
 
@@ -311,6 +331,9 @@ const editing = () => workspace.hasAttribute('data-editing');
 const inList = () => workspace.dataset.editing === 'list';
 
 const say = (text) => { $('edit-hint').textContent = text; };
+/* What went wrong, in a line of its own: the hint is not always in view. */
+const warn = (text) => { $('edit-alert').firstElementChild.textContent = text; $('edit-alert').hidden = !text; };
+$('edit-alert').lastElementChild.onclick = () => { warn(''); $('add-menu').firstElementChild.focus(); };
 const pagesDraft = {
   sections: () => current().draft.sections,
   title,
@@ -329,7 +352,8 @@ const pagesDraft = {
     if (!state.settings.images) { state.settings = { ...state.settings, images: true }; showSettings(); }
     return src;
   },
-  say
+  typing: () => { keepSoon(); },
+  warn
 };
 let pictures = 0;
 
@@ -338,6 +362,7 @@ async function setEditing(on, how = 'page') {
   if (pageEditor && was) pageEditor.stop();
   if (on) workspace.dataset.editing = how; else delete workspace.dataset.editing;
   say('');
+  warn('');
   if (on) {
     $('edit-as').textContent = how === 'page' ? 'Edit as a list' : 'Edit on the pages';
     if (how === 'list') { say('Uncheck a section to leave it out. Fields use Markdown: **bold**, *italic*.'); editor.show(current().draft.sections); $('editor').focus({ preventScroll: true }); if (!was) work.refresh(); return; }
@@ -351,7 +376,7 @@ async function setEditing(on, how = 'page') {
       if (inList() || !editing()) return;
       await work.refresh();
       if (!inList() && editing()) { pageEditor.start(); const first = $('work-viewer').querySelector('.area'); if (first && document.activeElement === document.body) first.focus({ preventScroll: true }); }
-    } catch (err) { console.warn(err); setEditing(true, 'list'); }
+    } catch (err) { console.warn(err); setEditing(true, 'list'); warn('Editing on the pages could not be loaded, so here is the list instead.'); }
   } else if (was && state.conversation) {
     work.refresh().then(prepare);
     drawThumbnails();
@@ -393,7 +418,96 @@ addEventListener('keydown', (event) => {
   event.preventDefault();
   if (event.key.toLowerCase() === 'y' || event.shiftKey) goForward(); else goBack();
 });
-addEventListener('beforeunload', (event) => { if (edited()) event.preventDefault(); });
+
+/* ---- the edited document, kept on this device ---- */
+
+let kept = null; // the last kept document, also if the browser does not store it
+let mine = false; // it is the one on screen
+let keeping = null; // a save that is about to happen
+let saving = 0;
+let stored = true; // the last save worked
+
+const touched = () => Boolean(state.conversation) && (edited() || state.title !== null || Boolean(pageEditor && pageEditor.pending()));
+const plainImages = (images) => new Map([...images].map(([src, { url, ...image }]) => [src, image])); // addresses end with the page
+
+function snapshot() {
+  const { sources, conversation, settings, purpose, theme, format } = state;
+  const made = pageEditor && pageEditor.pending(); // what is being typed counts too
+  const entry = current();
+  return {
+    at: Date.now(), name: made && made.title ? made.title : title(), title: made && made.title ? made.title : state.title,
+    sources, conversation: { ...conversation, images: plainImages(conversation.images) }, settings, purpose: purpose && purpose.id, theme: theme.id, format: format.id,
+    drafts: new Map([...state.drafts].map(([key, { draft, first, from, at }]) => [key, { draft: made && made.sections && key === typeKey() ? { ...entry.draft, sections: made.sections } : draft, first, from, at }]))
+  };
+}
+/* Only a document somebody changed is kept: the rest can be imported again. */
+async function keepNow() {
+  clearTimeout(keeping);
+  keeping = null;
+  if (!state.conversation) return;
+  if (!touched()) { if (mine) forgetWork(); return; }
+  kept = snapshot();
+  mine = true;
+  saving++;
+  try { await keepWork(kept); stored = true; } catch (err) { stored = false; console.warn(err); } finally { saving--; }
+}
+function keepSoon() {
+  clearTimeout(keeping);
+  keeping = state.conversation ? setTimeout(keepNow, 600) : null;
+}
+function forgetWork() {
+  kept = null;
+  mine = false;
+  dropWork().catch((err) => console.warn(err));
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden && keeping) keepNow(); }); // a phone may close the page next
+addEventListener('beforeunload', (event) => {
+  if (!(keeping || saving || !stored) || !touched()) return;
+  event.preventDefault(); // it is not safely kept yet
+  if (keeping) keepNow();
+});
+
+function showResume() {
+  $('resume').hidden = !kept;
+  if (!kept) return;
+  $('resume-title').textContent = kept.name;
+  const when = new Date(kept.at);
+  const time = when.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const day = when.toDateString() === new Date().toDateString() ? 'today' : `on ${when.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
+  $('resume-note').textContent = `You edited this ${day} at ${time}. ${stored ? 'It is kept only in this browser, for 7 days or until you edit another document.' : 'It is here until you close this page.'}`;
+}
+$('resume-drop').onclick = () => { forgetWork(); showResume(); setMode(mode, true); };
+$('resume-open').onclick = async () => {
+  const button = $('resume-open');
+  const saved = kept;
+  const id = ++state.importing;
+  button.disabled = true;
+  try {
+    await loadEngine().catch(() => { throw new Error('A part of Exportly could not be loaded. Check your connection and try again.'); });
+    const images = new Map([...saved.conversation.images].map(([src, image]) => [src, image.bytes ? { ...image, url: URL.createObjectURL(new Blob([image.bytes], { type: image.type })) } : image]));
+    if (id !== state.importing) return;
+    const entries = [...saved.drafts].map(([key, entry]) => [key, { ...entry, past: [], future: [] }]);
+    skipIds(entries.flatMap(([, { draft, first }]) => [draft, first]));
+    pictures = Math.max(pictures, ...[...images.keys()].map((src) => Number(/^picture:(\d+)$/.exec(src)?.[1]) || 0));
+    setPurpose(PURPOSES[saved.purpose] || null);
+    Object.assign(state, { sources: saved.sources, conversation: { ...saved.conversation, images }, title: saved.title, drafts: new Map(entries), settings: { ...DEFAULTS, ...saved.settings } });
+    mine = true;
+    if (THEMES[saved.theme]) setTheme(THEMES[saved.theme]);
+    setFormat(FORMATS.find((format) => format.id === saved.format) || FORMATS[0]);
+    showSettings();
+    showSources();
+    setStatus('Setting the pages…');
+    await work.refresh();
+    if (id !== state.importing) return;
+    setStatus('');
+    await goTo('configure');
+    $('work-title').focus({ preventScroll: true });
+    prepare();
+    drawThumbnails();
+  } catch (err) { console.warn(err); if (id === state.importing) { Object.assign(state, { conversation: null, sources: [], title: null, drafts: new Map() }); mine = false; setStatus(err instanceof TypeError ? 'That document could not be opened again.' : err.message, 'error'); } } finally { button.disabled = false; }
+};
+keptWork().then((found) => { if (!found || kept || state.conversation) return; kept = found; showResume(); }, (err) => { stored = false; console.warn(err); });
+
 
 
 /* Scrolls a sideways row, not the page, to the selected style. */
@@ -426,6 +540,7 @@ function outdated() {
   state.file = null;
   exporting++;
   showOutput('export');
+  if (state.conversation) keepSoon();
 }
 
 /* ---- import ---- */
@@ -603,25 +718,31 @@ function pick(found) {
 if ($('templates')) $('templates').append(...TEMPLATES.map((template) => make('article', {},
   make('img', { src: `/assets/site/templates/${template.id}-320.webp`, srcset: `/assets/site/templates/${template.id}-320.webp 320w, /assets/site/templates/${template.id}.webp 720w`, sizes: '(max-width: 720px) 232px, (max-width: 1020px) 45vw, 290px', alt: `A page of the template “${template.name}”`, loading: 'lazy', width: 720, height: 1018 }),
   make('div', {}, make('h3', { textContent: template.name }), make('p', { className: 'category', textContent: PURPOSES[template.purpose].name }), make('p', { textContent: template.use }),
-    make('button', { type: 'button', className: 'quiet', textContent: 'Use template', onclick: () => useTemplate(template) })))));
+    make('button', { type: 'button', className: 'quiet', textContent: 'Use template', onclick: (event) => useTemplate(template, event.target) }), make('p', { className: 'card-error', role: 'alert', hidden: true })))));
 
-function useTemplate(template) {
+/* The import form is far away from here, so the card itself says what is going on. */
+function useTemplate(template, button) {
+  const error = button.nextElementSibling;
+  const tell = (text, kind) => { if (kind !== 'error') return; error.textContent = text; error.hidden = false; };
+  const busy = (on) => { button.disabled = on; button.textContent = on ? 'Opening…' : 'Use template'; if (on) error.hidden = true; };
   const conversation = { title: template.title, source: '', assistant: '', messages: [{ role: 'assistant', text: template.text }], notices: [] };
-  importFrom(async () => conversation, { purpose: PURPOSES[template.purpose], theme: THEMES[template.theme], draft: templateDraft(template), edit: true });
+  importFrom(async () => conversation, { purpose: PURPOSES[template.purpose], theme: THEMES[template.theme], draft: templateDraft(template), edit: true, tell, busy });
 }
 
 /* `start` opens a document type and style along with the conversation, as templates do. */
 async function importFrom(read, start = {}) {
   const id = ++state.importing;
   const adding = $('add-dialog').open;
+  const tell = start.tell || setStatus;
   const busy = (on) => {
+    if (start.busy) start.busy(on);
     document.body.setAttribute('aria-busy', String(on));
     $('import').disabled = on;
     $('sample').disabled = on;
   };
   busy(true);
   $('paste-instead').hidden = true;
-  setStatus('Reading the conversation…');
+  tell('Reading the conversation…');
   try {
     const [added, { buildModel, imageSources }] = await Promise.all([Promise.resolve().then(read).then((found) => [found].flat()), loadEngine().catch(() => { throw new Error('A part of Exportly could not be loaded. Check your connection and try again.'); })]);
     const sources = adding ? [...state.sources] : [];
@@ -635,7 +756,7 @@ async function importFrom(read, start = {}) {
     }
     const details = { ...conversation, exportedAt: new Date() };
     const pictures = imageSources(buildModel(details)).filter((src) => !adding || !state.conversation.images.has(src));
-    if (pictures.length) setStatus(`Loading ${count(pictures.length, 'picture')}…`);
+    if (pictures.length) tell(`Loading ${count(pictures.length, 'picture')}…`);
     const images = await loadImages(pictures);
     if (id !== state.importing) return;
     if (adding) for (const [src, image] of state.conversation.images) images.set(src, image);
@@ -644,8 +765,9 @@ async function importFrom(read, start = {}) {
     if (start.draft) state.drafts.set(start.purpose.id, { draft: start.draft, first: start.draft, past: [], future: [] });
     if (start.theme) setTheme(start.theme);
     if ('purpose' in start) setPurpose(start.purpose);
+    if (!adding) mine = false;
     showSources();
-    setStatus('Setting the pages…');
+    tell('Setting the pages…');
     await work.refresh();
     if (id !== state.importing) return;
     outdated();
@@ -659,10 +781,11 @@ async function importFrom(read, start = {}) {
     drawThumbnails();
   } catch (err) {
     if (id !== state.importing) return;
-    setStatus(err.message || 'Something went wrong.', 'error');
-    $('paste-instead').hidden = mode !== 'link';
+    tell(err.message || 'Something went wrong.', 'error');
+    $('paste-instead').hidden = Boolean(start.tell) || mode !== 'link';
   } finally {
     if (id === state.importing) busy(false);
+    else if (start.busy) start.busy(false);
   }
 }
 
@@ -709,7 +832,10 @@ $('sample').onclick = () => {
 };
 
 $('paste-instead').onclick = () => setMode('text', true);
+/* Nothing is lost: an edited document stays at hand in the line above the form. */
 $('restart').onclick = async () => {
+  const back = touched();
+  keepNow();
   $('url').value = '';
   $('text').value = '';
   releaseImages();
@@ -717,9 +843,12 @@ $('restart').onclick = async () => {
   typing = null;
   setEditing(false);
   Object.assign(state, { sources: [], conversation: null, title: null, drafts: new Map() });
+  mine = false;
   outdated();
+  showResume();
   await goTo('import');
-  setMode(MODES[0], true);
+  setMode(MODES[0], !back);
+  if (back) $('resume-open').focus({ preventScroll: true });
 };
 
 /* ---- title ---- */

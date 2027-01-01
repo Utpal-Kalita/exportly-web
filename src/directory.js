@@ -8,30 +8,6 @@ const matcher = (query) => {
 };
 const found = (count) => (count ? `${count} tool${count === 1 ? '' : 's'}` : 'No tool matches that');
 
-/* The start page: a short list that becomes the results. */
-const quick = document.getElementById('quick');
-if (quick) {
-  const input = quick.querySelector('input');
-  const items = [...quick.querySelectorAll('li')];
-  const first = new Set(items.filter((item) => !item.hidden));
-  const heading = document.getElementById('quick-heading');
-  const usual = heading.textContent;
-  input.oninput = () => {
-    const query = input.value.trim();
-    const matches = matcher(query);
-    let count = 0;
-    for (const item of items) { item.hidden = query ? !matches(item) : !first.has(item); if (!item.hidden) count += 1; }
-    heading.textContent = query ? found(count) : usual;
-    document.getElementById('quick-none').hidden = count > 0;
-  };
-  quick.onsubmit = (event) => {
-    event.preventDefault();
-    const item = input.value.trim() && items.find((entry) => !entry.hidden);
-    if (item) item.querySelector('a').click();
-  };
-  if (input.value) input.oninput();
-}
-
 /* The directory. */
 const directory = document.getElementById('directory');
 const groups = [...directory.querySelectorAll('[data-group]')];
@@ -56,7 +32,13 @@ function show() {
   }
 }
 for (const button of buttons) button.onclick = () => { category = button.dataset.category; show(); };
-if (search) search.oninput = show;
+if (search) {
+  search.oninput = show;
+  search.onkeydown = (event) => { // the first tool that was found
+    const item = event.key === 'Enter' && search.value.trim() && all.find((entry) => !entry.hidden && !entry.closest('[hidden]'));
+    if (item) item.querySelector('a').click();
+  };
+}
 
 function showStars() {
   const saved = favourites();

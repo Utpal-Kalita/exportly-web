@@ -260,7 +260,7 @@ export class PageEditor {
     this.file.click();
   }
   async withPicture(file, use) {
-    try { use(await this.draft.addPicture(file)); this.draft.say(''); } catch (err) { this.draft.say(err.message); }
+    try { use(await this.draft.addPicture(file)); this.draft.warn(''); } catch (err) { this.draft.warn(err.message); }
   }
   addPicture(file, after) { return this.withPicture(file, (src) => this.put([{ type: 'image', source: pictureSource({ src }) }], after)); }
 
@@ -290,7 +290,7 @@ export class PageEditor {
     const typing = this.typing = new Typing({
       kind, html, source, width: area.area.width / 0.75 + 12, label: `Edit ${this.nameOf(found).toLowerCase()}`,
       onDone: () => { this.close(); const now = this.areas().find((other) => this.isSelected(other)); if (now) now.focus({ preventScroll: true }); },
-      onState: (state) => { if (this.typing === typing) this.showState(state); }
+      onState: (state) => { if (this.typing === typing) { this.showState(state); this.draft.typing(); } }
     });
     Object.assign(typing, { fresh, id, part, role, area, level: entry && !entry.block ? entry.section.level : 0, single: id === 'title' || role === 'part', onLink: () => this.askLink() });
     if (this.small()) this.openPanel(typing);
@@ -342,6 +342,19 @@ export class PageEditor {
     Object.assign(typing.frame.style, { transform: `scale(${scale})`, left: `${(typing.area.area.x / 0.75 - 6) * scale}px`, top: `${(typing.area.area.top / 0.75 - 6) * scale}px` });
   }
 
+  /* What the draft would be if typing ended now: { title } or { sections }, or null if nothing changed. */
+  pending(typing = this.typing) {
+    if (!typing || !typing.before || !typing.changed()) return null;
+    const items = typing.read();
+    const { id, part, role } = typing;
+    if (id === 'title') return { id, title: items };
+    const sections = this.draft.sections();
+    const own = this.blocks.get(`${id}/${part}`)?.block.at?.parts > 1 ? isolate(sections, id, part) : { sections, id };
+    const next = role === 'part' ? sections.map((section) => (section.id === id ? { ...section, heading: writeHeading([{ text: items }]) || section.heading } : section))
+      : role === 'user' ? (items.trim() ? replace(sections, id, [{ type: 'typed', source: items }]) : remove(sections, id)) : replace(own.sections, own.id, items);
+    return { id: own.id, sections: next };
+  }
+
   /* Ends typing. What changed goes to the draft; the frame stays until the new pages are there. */
   close() {
     const { typing } = this;
@@ -352,22 +365,15 @@ export class PageEditor {
     const done = () => { typing.frame.remove(); for (const layer of this.element.querySelectorAll('[data-typing]')) layer.removeAttribute('data-typing'); this.showTools(); };
     if (!typing.before) { done(); return; } // not even open yet
     const words = ['rich', 'code'].includes(typing.kind);
-    if (!typing.changed()) {
+    const made = this.pending(typing);
+    if (!made) {
       done();
       if (typing.fresh && words) { this.selected = null; this.draft.discard(); }
       return;
     }
-    const items = typing.read();
-    const { id, part, role } = typing;
-    if (id === 'title') { this.wanted = { id }; this.draft.setTitle(items); }
-    else {
-      const sections = this.draft.sections();
-      const own = this.blocks.get(`${id}/${part}`)?.block.at?.parts > 1 ? isolate(sections, id, part) : { sections, id };
-      const next = role === 'part' ? sections.map((section) => (section.id === id ? { ...section, heading: writeHeading([{ text: items }]) || section.heading } : section))
-        : role === 'user' ? (items.trim() ? replace(sections, id, [{ type: 'typed', source: items }]) : remove(sections, id)) : replace(own.sections, own.id, items);
-      this.wanted = { id: own.id };
-      this.draft.apply(next, { join: typing.fresh });
-    }
+    this.wanted = { id: made.id };
+    if (made.sections) this.draft.apply(made.sections, { join: typing.fresh });
+    else this.draft.setTitle(made.title);
     this.showTools();
   }
 

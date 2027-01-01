@@ -67,6 +67,10 @@
   <div class="intro">
     <h2>Set your chapters as a book</h2>
     <p>Paste the first chapter here. You can add the others after the import.</p>
+    <div id="resume" hidden>
+      <p><strong id="resume-title"></strong><span id="resume-note"></span></p>
+      <button type="button" class="quiet" id="resume-open">Continue editing</button><button type="button" class="plain" id="resume-drop">Delete it</button>
+    </div>
   </div>
 
   <section class="import" aria-label="Import a conversation">
@@ -133,6 +137,7 @@
         <button type="button" id="revert" disabled>Revert to original</button>
       </div></details>
       <button type="button" class="primary" id="edit-done">Done</button>
+      <div id="edit-alert" role="alert" hidden><p></p><button type="button" class="tool">Close</button></div>
     </div>
     <div class="editing">
       <label class="editing-title"><span class="hidden">Document title</span><input id="edit-title" type="text" maxlength="300" autocomplete="off"></label>
@@ -141,6 +146,7 @@
     <div class="controls">
       <ul id="notices" hidden></ul>
       <button type="button" class="setting-row" id="type-open" aria-haspopup="dialog"><span class="label">Document type</span><span id="type-name"></span></button>
+      <p id="type-note" role="status" hidden><span></span> <button type="button" class="plain"></button></p>
       <fieldset class="strip"><legend class="label">Style</legend><div data-styles="work"></div></fieldset>
       <fieldset class="formats"><legend class="label">Format</legend><div id="formats"></div></fieldset>
       <details class="settings">
