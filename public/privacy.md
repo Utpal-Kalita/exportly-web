@@ -1,6 +1,6 @@
 # Privacy policy
 
-Exportly has no accounts, no analytics and no cookies, and it keeps no copy of your conversations.
+Exportly has no accounts and no cookies, and it keeps no copy of your conversations.
 
 ## What stays on your device
 
@@ -22,6 +22,7 @@ To prevent overload, the server also counts the requests from each IP address. I
 - Cloudflare hosts Exportly and handles technical data such as your IP address in order to deliver the site and protect it.
 - Websites that host pictures in your conversation see a request from your browser, as they would if you opened the picture.
 - OpenAI, for a ChatGPT link, or Google, for a Gemini link, sees a request for the shared conversation from our server.
+- Cloudflare Web Analytics counts page views and loading times, without cookies. It receives the address of the page, the site you came from, and your browser and country. It never receives your conversations or documents.
 
 ## Share links
 

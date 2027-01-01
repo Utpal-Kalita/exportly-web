@@ -62,7 +62,10 @@ const answer = (text) => ({ title: 'Test', source: 'test', messages: [{ role: 'a
 let server;
 let browser;
 before(async () => { if (chromium) { server = await serve(8795); browser = await chromium.launch(); } });
-const newPage = async (context) => { const page = await context.newPage(); page.setDefaultTimeout(10000); return page; };
+/* The page counter is the one thing a page may load from elsewhere (site/config.mjs). Tests get an empty script. */
+const COUNTER = 'https://static.cloudflareinsights.com/beacon.min.js';
+const isCounter = (request) => request.method() === 'GET' && request.url() === COUNTER;
+const newPage = async (context) => { const page = await context.newPage(); await page.route(COUNTER, (route) => route.fulfill({ contentType: 'text/javascript', body: '' })); page.setDefaultTimeout(10000); return page; };
 after(async () => { if (chromium) { await browser.close(); server.close(); } });
 
 test('browser', options, async (t) => {
@@ -229,7 +232,7 @@ test('browser', options, async (t) => {
       page.on('pageerror', (err) => problems.push(err.message));
       page.on('console', (message) => { if (message.type() === 'error') problems.push(message.text()); });
       const outside = [];
-      page.on('request', (request) => { if (!/^(?:http:\/\/127\.0\.0\.1:8795\/|blob:|data:|about:)/.test(request.url()) || request.method() !== 'GET') outside.push(request.url()); });
+      page.on('request', (request) => { if (!isCounter(request) && (!/^(?:http:\/\/127\.0\.0\.1:8795\/|blob:|data:|about:)/.test(request.url()) || request.method() !== 'GET')) outside.push(request.url()); });
       await page.goto('http://127.0.0.1:8795/chatgpt-to-pdf');
       await page.click('#tab-text');
       await page.fill('#text', '# First\n\nAlpha text with $x^2$ in it.\n\n- one\n- two\n\n# Second\n\nBeta text.\n\n| A | B |\n|---|--:|\n| 1 | 2 |\n\n```js\nlet a = 1;\n```\n\nLast text.');
@@ -594,6 +597,7 @@ test('browser', options, async (t) => {
       const page = await newPage(context);
       const sent = [];
       page.on('request', (request) => {
+        if (isCounter(request)) return;
         if (request.method() !== 'GET' || (/^http/.test(request.url()) && !request.url().startsWith('http://127.0.0.1:8795/'))) sent.push(request.url());
       });
       await page.goto('http://127.0.0.1:8795/');

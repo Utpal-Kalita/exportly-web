@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://static.cloudflareinsights.com; style-src 'self'; font-src 'self'; img-src 'self'; connect-src 'self' https://cloudflareinsights.com; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
 <title>Privacy policy | Exportly</title>
 <meta name="description" content="What Exportly does with your conversations: what stays in your browser, what passes through the server, and what other companies receive.">
 <meta name="robots" content="index,follow,max-image-preview:large">
@@ -34,6 +34,7 @@
 <link rel="preload" href="/assets/site/instrument-sans-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/site/site.css">
 <script type="module" src="/assets/site/menu.js"></script>
+<script type="module" src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"26f53b415405415b94ec0ff382ec0526"}'></script>
 </head>
 <body>
 <a class="skip" href="#text">Skip to the text</a>
@@ -53,7 +54,7 @@
 <main id="text">
 <div class="wrap legal">
 <h1>Privacy policy</h1>
-<p>Exportly has no accounts, no analytics and no cookies, and it keeps no copy of your conversations.</p>
+<p>Exportly has no accounts and no cookies, and it keeps no copy of your conversations.</p>
 <h2>What stays on your device</h2>
 <p>Text you paste, files you choose (including a data export from ChatGPT or Claude), the document preview and every PDF, Word or Markdown file you make. All of it is processed by your browser.</p>
 <p>Your browser also remembers a few choices on your device: page settings such as paper, font and the author's name, the tools you saved and the tools you used last. If you edit a document, it also keeps the last one you edited, with its pictures, so that you can continue after closing the page. That copy stays in this browser, is never sent to us, and is deleted when you open Exportly after 7 days or when you edit another document. “Start over” does not delete it, but “Delete it” above the import form does. On a shared computer, delete it before you leave. You can empty the list of tools with “Clear this list”, and the page settings with “Reset settings”, or remove everything by clearing the site data in your browser.</p>
@@ -69,6 +70,7 @@
 <li>Cloudflare hosts Exportly and handles technical data such as your IP address in order to deliver the site and protect it.</li>
 <li>Websites that host pictures in your conversation see a request from your browser, as they would if you opened the picture.</li>
 <li>OpenAI, for a ChatGPT link, or Google, for a Gemini link, sees a request for the shared conversation from our server.</li>
+<li>Cloudflare Web Analytics counts page views and loading times, without cookies. It receives the address of the page, the site you came from, and your browser and country. It never receives your conversations or documents.</li>
 </ul>
 <h2>Share links</h2>
 <p>Anyone who has a share link can open the conversation. You can delete a link where you made it, in ChatGPT or Gemini.</p>
