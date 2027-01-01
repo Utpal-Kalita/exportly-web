@@ -73,10 +73,10 @@
       <li data-words="book chapters cover several conversations" hidden><a href="/ai-to-ebook">AI to ebook</a><span>A cover, contents and chapters</span></li>
       <li data-words="report proposal research paper meeting notes template cheat sheet guide"><a href="/ai-document-generator">AI document generator</a><span>Reports, proposals, papers and guides</span></li>
       <li data-words="learn exam revision summary student school university" hidden><a href="/ai-study-notes">AI study notes</a><span>Key terms, topics and a revision summary</span></li>
-      <li data-words="combine join merge concatenate append pdf files together"><a href="/pdf-merger">PDF merger</a> <em>New</em><span>Several PDF files in one, in your order</span></li>
-      <li data-words="split extract pages separate cut remove delete reorder pdf" hidden><a href="/pdf-splitter">PDF splitter</a> <em>New</em><span>Take pages out, or cut a PDF into parts</span></li>
-      <li data-words="compress reduce size shrink optimise smaller email upload limit pdf"><a href="/pdf-compressor">PDF compressor</a> <em>New</em><span>A smaller PDF for email and uploads</span></li>
-      <li data-words="jpg jpeg png webp heic photo picture scan convert to pdf" hidden><a href="/images-to-pdf">Images to PDF</a> <em>New</em><span>Photos and scans as the pages of one PDF</span></li>
+      <li data-words="combine join merge concatenate append pdf files together"><a href="/pdf-merger">PDF merger</a><span>Several PDF files in one, in your order</span></li>
+      <li data-words="split extract pages separate cut remove delete reorder pdf" hidden><a href="/pdf-splitter">PDF splitter</a><span>Take pages out, or cut a PDF into parts</span></li>
+      <li data-words="compress reduce size shrink optimise smaller email upload limit pdf"><a href="/pdf-compressor">PDF compressor</a><span>A smaller PDF for email and uploads</span></li>
+      <li data-words="jpg jpeg png webp heic photo picture scan convert to pdf" hidden><a href="/images-to-pdf">Images to PDF</a><span>Photos and scans as the pages of one PDF</span></li>
       <li data-words="count essay length characters paragraphs speech minutes" hidden><a href="/word-counter">Word counter</a><span>Words, sentences and reading time</span></li>
       <li data-words="count letters length twitter tweet x sms instagram linkedin youtube limit bytes utf-8" hidden><a href="/character-counter">Character counter</a><span>Characters, bytes and what still fits in a post</span></li>
       <li data-words="beautify pretty print minify indent developer api code" hidden><a href="/json-formatter">JSON formatter</a><span>Indent, sort or shorten JSON</span></li>
@@ -139,45 +139,42 @@
   </div>
 
   <section class="workspace" aria-labelledby="work-title" hidden>
+    <h1 id="work-title" class="hidden" tabindex="-1"></h1>
     <div class="work-head">
       <div>
-        <h1 id="work-title" tabindex="-1"></h1>
-        <p id="work-meta"></p>
+        <label><span class="hidden">Document title</span><input id="title" type="text" maxlength="300" autocomplete="off"></label>
+        <p><span id="work-meta"></span><button type="button" class="plain" id="add" aria-haspopup="dialog">Add another conversation</button></p>
+        <ol id="sources" aria-label="Conversations in this document" hidden></ol>
       </div>
       <div class="work-actions">
+        <button type="button" class="plain" id="restart">Start over</button>
+        <button type="button" class="plain" data-preview>Full screen</button>
         <button type="button" class="quiet" id="edit">Edit document</button>
-        <button type="button" class="quiet" id="restart">Start over</button>
       </div>
     </div>
+    <div class="bar" role="toolbar" aria-label="Edit the document">
+      <button type="button" class="tool" id="undo" title="Undo" aria-label="Undo" disabled><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="M6 3.5 3 6.5l3 3M3.2 6.5H9.5a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button type="button" class="tool" id="redo" title="Redo" aria-label="Redo" disabled><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><path d="m10 3.5 3 3-3 3M12.8 6.5H6.5a3.5 3.5 0 0 0 0 7H9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <details class="menu" id="add-menu"><summary class="tool">Add</summary><div id="add-items"></div></details>
+      <div id="part-tools" hidden></div>
+      <p id="edit-hint" role="status"></p>
+      <details class="menu" id="more-menu"><summary class="tool">More</summary><div>
+        <button type="button" id="edit-as">Edit as a list</button>
+        <button type="button" id="revert" disabled>Revert to original</button>
+      </div></details>
+      <button type="button" class="primary" id="edit-done">Done</button>
+    </div>
     <div class="editing">
-      <div class="editing-bar">
-        <p>Uncheck a section to leave it out. Fields use Markdown: **bold**, *italic*, $maths$.</p>
-        <button type="button" class="quiet" id="undo" disabled>Undo</button>
-        <button type="button" class="quiet" id="revert" disabled>Revert to original</button>
-      </div>
       <label class="editing-title"><span class="hidden">Document title</span><input id="edit-title" type="text" maxlength="300" autocomplete="off"></label>
       <div id="editor" tabindex="-1" role="region" aria-label="Edit the document"></div>
     </div>
     <div class="controls">
       <ul id="notices" hidden></ul>
-      <div>
-        <label class="label" for="title">Document title</label>
-        <input id="title" type="text" maxlength="300" autocomplete="off">
-        <ol id="sources" aria-label="Conversations in this document" hidden></ol>
-        <button type="button" class="plain" id="add" aria-haspopup="dialog">Add another conversation</button>
-      </div>
-      <div>
-        <p class="label" id="type-label">Document type</p>
-        <button type="button" class="chosen" id="type-open" aria-labelledby="type-label type-open" aria-haspopup="dialog">
-          <img id="type-picture" src="/assets/site/styles/aesthetic.webp" alt="" width="44" height="58">
-          <span><strong id="type-name"></strong><span id="type-use"></span></span>
-          <span class="change">Change</span>
-        </button>
-      </div>
+      <button type="button" class="setting-row" id="type-open" aria-haspopup="dialog"><span class="label">Document type</span><span id="type-name"></span></button>
       <fieldset class="strip"><legend class="label">Style</legend><div data-styles="work"></div></fieldset>
       <fieldset class="formats"><legend class="label">Format</legend><div id="formats"></div></fieldset>
       <details class="settings">
-        <summary>Page settings</summary>
+        <summary class="label">Page settings</summary>
         <div class="selects">
           <label>Paper<select id="set-paper"></select></label>
           <label>Direction<select id="set-landscape"><option value="portrait">Portrait</option><option value="landscape">Landscape</option></select></label>
@@ -213,7 +210,6 @@
     </div>
     <div class="desk">
       <div class="viewer" id="work-viewer" tabindex="0" role="region" aria-label="Your document, page by page"></div>
-      <button type="button" class="quiet" data-preview>Preview document</button>
     </div>
   </section>
 </div>
@@ -243,10 +239,10 @@
   <section class="tool-group" data-group="pdf" aria-labelledby="group-pdf">
     <div><h3 id="group-pdf">PDF files</h3><p>Join, split and shrink PDF files, or make one from pictures.</p></div>
     <ul>
-      <li data-words="combine join merge concatenate append pdf files together"><a href="/pdf-merger">PDF merger</a> <em>New</em><span>Several PDF files in one, in your order</span><button type="button" data-star="/pdf-merger" aria-pressed="false" aria-label="Save PDF merger"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
-      <li data-words="split extract pages separate cut remove delete reorder pdf"><a href="/pdf-splitter">PDF splitter</a> <em>New</em><span>Take pages out, or cut a PDF into parts</span><button type="button" data-star="/pdf-splitter" aria-pressed="false" aria-label="Save PDF splitter"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
-      <li data-words="compress reduce size shrink optimise smaller email upload limit pdf"><a href="/pdf-compressor">PDF compressor</a> <em>New</em><span>A smaller PDF for email and uploads</span><button type="button" data-star="/pdf-compressor" aria-pressed="false" aria-label="Save PDF compressor"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
-      <li data-words="jpg jpeg png webp heic photo picture scan convert to pdf"><a href="/images-to-pdf">Images to PDF</a> <em>New</em><span>Photos and scans as the pages of one PDF</span><button type="button" data-star="/images-to-pdf" aria-pressed="false" aria-label="Save Images to PDF"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
+      <li data-words="combine join merge concatenate append pdf files together"><a href="/pdf-merger">PDF merger</a><span>Several PDF files in one, in your order</span><button type="button" data-star="/pdf-merger" aria-pressed="false" aria-label="Save PDF merger"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
+      <li data-words="split extract pages separate cut remove delete reorder pdf"><a href="/pdf-splitter">PDF splitter</a><span>Take pages out, or cut a PDF into parts</span><button type="button" data-star="/pdf-splitter" aria-pressed="false" aria-label="Save PDF splitter"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
+      <li data-words="compress reduce size shrink optimise smaller email upload limit pdf"><a href="/pdf-compressor">PDF compressor</a><span>A smaller PDF for email and uploads</span><button type="button" data-star="/pdf-compressor" aria-pressed="false" aria-label="Save PDF compressor"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
+      <li data-words="jpg jpeg png webp heic photo picture scan convert to pdf"><a href="/images-to-pdf">Images to PDF</a><span>Photos and scans as the pages of one PDF</span><button type="button" data-star="/images-to-pdf" aria-pressed="false" aria-label="Save Images to PDF"><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="m10 2.6 2.3 4.7 5.2.8-3.8 3.6.9 5.2-4.6-2.4-4.6 2.4.9-5.2L2.5 8.1l5.2-.8z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg></button></li>
     </ul>
   </section>
   <section class="tool-group" data-group="study" aria-labelledby="group-study">
@@ -348,7 +344,7 @@
     <details><summary>Which links can I use?</summary><p>Public links from ChatGPT (chatgpt.com/share/ or chatgpt.com/s/) and Gemini (gemini.google.com/share/ or share.gemini.google/). The address of a conversation in your own account (chatgpt.com/c/ or gemini.google.com/app/) is private, and Exportly cannot open it. Choose Share there to get a public link, or paste the text.</p></details>
     <details><summary>What can I export to?</summary><p>PDF, Word (.docx) and Markdown. All six styles work for <a href="/chatgpt-to-pdf">PDF</a> and <a href="/chatgpt-to-word">Word</a>. Markdown is plain text, so it has no style.</p></details>
     <details><summary>What do the document types do?</summary><p>They put your conversation in the order a study note, report or guide usually has, and leave out the chat labels. This follows fixed rules in your browser; no AI rewrites your text. If your conversation has no conclusion or references, the document has none either, and Exportly tells you.</p></details>
-    <details><summary>Can I change the text before I export?</summary><p>Yes. Choose Edit document to change headings, text and tables, or to move, leave out and add sections. The pages beside it update as you type, and Revert to original brings everything back.</p></details>
+    <details><summary>Can I change the text before I export?</summary><p>Yes. Choose Edit document, then click any text, table or picture on the page and change it there. You can also add, move, copy and delete parts, and set the size of a picture. Undo takes back single steps, and Revert to original brings everything back.</p></details>
     <details><summary>Does Exportly add anything to my document?</summary><p>PDFs have a small “Made with Exportly” line with a link in the footer of each page, beside the page number. There is no watermark, and Word and Markdown files have no such line.</p></details>
     <details><summary>Is my conversation stored?</summary><p>No. Pasted text stays in your browser. A share link is read through our server, which passes the conversation on without keeping it. Anyone with a share link can open it, so delete the link in ChatGPT when you no longer need it.</p></details>
     <details><summary>Is there a limit?</summary><p>A conversation can have up to 3 million characters and 80 pictures of up to 8 MB each. If something is left out, the document says so where it was.</p></details>

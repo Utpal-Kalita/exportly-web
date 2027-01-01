@@ -3,4 +3,4 @@ var $=["bar","line","area","pie"],o=e=>typeof e=="string"||typeof e=="number"?St
 `:""}${i.join(`
 `)}`}function N(e){let n=m(e);if(!n)return null;if(!n.drawn)return f(n);let i=JSON.stringify(typeof e=="string"?JSON.parse(e):e),t="`".repeat(Math.max(3,...(i.match(/`+/g)||[]).map(s=>s.length+1)));return`${t}chart
 ${i}
-${t}`}var A=e=>e.replace(/^(`{3,})chart\n(.+)\n\1$/gm,(n,i,t)=>{let s=m(t);return s?f(s):n});export{x as a,m as b,d as c,N as d,A as e};
+${t}`}var A=e=>e.replace(/^(`{3,})chart(?: \{[^{}\n]*\})?\n(.+)\n\1$/gm,(n,i,t)=>{let s=m(t);return s?f(s):n});export{x as a,m as b,d as c,N as d,A as e};

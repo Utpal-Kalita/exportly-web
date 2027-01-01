@@ -26,10 +26,10 @@ Turn conversations and Markdown into files you can share, print or edit.
 
 Join, split and shrink PDF files, or make one from pictures.
 
-- [PDF merger](https://exportly.pages.dev/pdf-merger) *New*: Several PDF files in one, in your order
-- [PDF splitter](https://exportly.pages.dev/pdf-splitter) *New*: Take pages out, or cut a PDF into parts
-- [PDF compressor](https://exportly.pages.dev/pdf-compressor) *New*: A smaller PDF for email and uploads
-- [Images to PDF](https://exportly.pages.dev/images-to-pdf) *New*: Photos and scans as the pages of one PDF
+- [PDF merger](https://exportly.pages.dev/pdf-merger): Several PDF files in one, in your order
+- [PDF splitter](https://exportly.pages.dev/pdf-splitter): Take pages out, or cut a PDF into parts
+- [PDF compressor](https://exportly.pages.dev/pdf-compressor): A smaller PDF for email and uploads
+- [Images to PDF](https://exportly.pages.dev/images-to-pdf): Photos and scans as the pages of one PDF
 
 ### AI and study
 
@@ -153,7 +153,7 @@ They put your conversation in the order a study note, report or guide usually ha
 
 ### Can I change the text before I export?
 
-Yes. Choose Edit document to change headings, text and tables, or to move, leave out and add sections. The pages beside it update as you type, and Revert to original brings everything back.
+Yes. Choose Edit document, then click any text, table or picture on the page and change it there. You can also add, move, copy and delete parts, and set the size of a picture. Undo takes back single steps, and Revert to original brings everything back.
 
 ### Does Exportly add anything to my document?
 

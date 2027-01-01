@@ -83,6 +83,7 @@ th,td{padding:5.5pt var(--side);text-align:left;vertical-align:top;border:0 soli
 th{background:#${d};font-weight:700;border-bottom:1.1pt solid #${a};vertical-align:bottom}
 ${e.table==="grid"?"th,td{border-right-width:.6pt}th:first-child,td:first-child{border-left-width:.6pt}th{border-top-width:.6pt}":e.table==="soft"?`th,td{border-width:0}th{background:none;color:#${b}}thead tr{background:#${p}}thead tr,tbody tr{border-radius:${Math.round(O*.6)}pt}tbody tr:nth-child(even){background:#${d}}th{padding-block:7pt}td{padding-block:6.5pt}td code{background:none!important;padding:0!important}`:`th{border-top:1.1pt solid #${a}}tbody tr:last-child td{border-bottom:1.1pt solid #${a}}${e.head==="plain"?"th{background:none}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}":""}`}
 ${e.head==="fill"?`th{background:#${b};color:#fff;border-color:#${b}}`:""}
+td:empty::before{content:"\\200b"}
 [dir=rtl]{text-align:right}
 .right{text-align:right}.center{text-align:center}
 
@@ -94,7 +95,7 @@ ${e.head==="fill"?`th{background:#${b};color:#fff;border-color:#${b}}`:""}
 .equation .katex-display>.katex>.katex-html>.tag{position:relative;display:inline-block;margin-left:2em}
 p .katex,li .katex,td .katex{white-space:normal}
 
-figure{text-align:center}
+figure{text-align:center}figure.left{text-align:left}figure.right{text-align:right}
 img{max-width:100%;max-height:${Math.round((n.height-n.top-n.bottom)*.72)}pt;width:auto;height:auto;object-fit:contain;vertical-align:middle}
 img.photo{max-height:190pt}
 td img{max-height:140pt}

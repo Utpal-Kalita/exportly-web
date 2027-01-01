@@ -6,7 +6,7 @@ import { DEFAULTS, FONTS, LASTING, MARGINS, PAPER, PICTURES, SIZES, applySetting
 import { THEMES } from './document/themes.js';
 import { Editor } from './editor.js';
 import { FORMATS } from './formats/index.js';
-import { loadImages } from './load-images.js';
+import { loadImages, readPicture } from './load-images.js';
 import { isPro } from './plan.js';
 import { offerTools } from './agent.js';
 import { addressIn, assistantOf, isBlank, linkProblem, parsePasted, readFile } from './import/index.js';
@@ -40,7 +40,7 @@ const state = {
   purpose: null, // a document type; null keeps the conversation as it was
   settings: { ...DEFAULTS, ...(preset.details === 'none' && { source: false, date: false }), ...readSettings(load('settings', {})) },
   title: null, // the visitor's own title, if they changed it
-  drafts: new Map(), // document type -> { draft, first, past }, so that switching types keeps edits
+  drafts: new Map(), // document type -> { draft, first, past, future }, so that switching types keeps edits
   sources: [], // the imported conversations, in order
   conversation: null, // all of them as one: { title, source, messages, notices, images, exportedAt }
   importing: 0, // only the latest import may show its result
@@ -80,14 +80,19 @@ class Preview {
 /* The home page shows a picture of the sample first; its real pages follow when somebody reads on in it. */
 const stage = $('sample-viewer');
 const sample = stage && new Preview(() => ({ ...SAMPLE, exportedAt: new Date(), theme: state.theme }), [new Viewer(stage)]);
-const work = new Preview(() => workDocument(), [new Viewer($('work-viewer')), new Viewer($('dialog-viewer'))], (model, laid) => { if (state.conversation) describe(model, laid); });
+const work = new Preview(() => workDocument(), [new Viewer($('work-viewer')), new Viewer($('dialog-viewer'))], (model, laid) => {
+  if (!state.conversation) return;
+  describe(model, laid);
+  if (pageEditor) pageEditor.place(model, laid);
+});
+let pageEditor = null; // page-editor.js, once somebody edits
 
 /* The draft for the current document type, made when it is first needed. */
 function current() {
   const key = state.purpose ? state.purpose.id : 'original';
   if (!state.drafts.has(key)) {
     const draft = state.purpose ? arrange(state.conversation, state.purpose) : originalDraft(state.conversation);
-    state.drafts.set(key, { draft, first: draft, past: [] });
+    state.drafts.set(key, { draft, first: draft, past: [], future: [] });
   }
   return state.drafts.get(key);
 }
@@ -98,8 +103,8 @@ async function workDocument({ theme = state.theme, cut = Infinity } = {}) {
   const { conversation, settings, purpose } = state;
   if (!conversation) throw new Error('There is no conversation.');
   const { draft, first } = current();
-  const untouched = !purpose && draft === first && settings.images && state.sources.length < 2; // then the messages are used as they came
-  let messages = untouched ? conversation.messages : draftMessages(draft, settings);
+  const untouched = !purpose && !editing() && draft === first && settings.images && state.sources.length < 2; // then the messages are used as they came
+  let messages = untouched ? conversation.messages : draftMessages(draft, { images: settings.images, marks: editing() });
   if (messages.reduce((sum, message) => sum + message.text.length, 0) > cut) {
     let left = cut;
     messages = messages.map((message) => {
@@ -171,11 +176,9 @@ $('types').append(...[ORIGINAL, ...Object.values(PURPOSES)].map(({ id, name, use
 function setPurpose(purpose) {
   const changed = purpose !== state.purpose;
   state.purpose = purpose;
-  const { id, name, use } = purpose || ORIGINAL;
+  const { id, name } = purpose || ORIGINAL;
   for (const input of document.querySelectorAll('[name=type]')) input.checked = input.value === id;
   $('type-name').textContent = name;
-  $('type-use').textContent = use;
-  $('type-picture').src = pictureOf(id).replace('.webp', '-320.webp');
   showSettings();
   if (changed && state.conversation) changeDocument();
 }
@@ -186,9 +189,9 @@ $('type-close').onclick = () => $('type-dialog').close();
 function changeDocument() {
   outdated();
   $('title').value = $('edit-title').value = title();
-  if (editing()) editor.show(current().draft.sections);
+  if (inList()) editor.show(current().draft.sections);
   work.refresh().then(prepare);
-  drawThumbnails();
+  if (!editing()) drawThumbnails();
 }
 
 /* What the page says about the document: its title, size, and what the document type did. */
@@ -208,9 +211,10 @@ function describe(model, laid) {
 }
 
 function showHistory() {
-  const { draft, first, past } = current();
+  const { draft, first, past, future } = current();
   $('undo').disabled = !past.length;
-  $('revert').disabled = draft === first;
+  $('redo').disabled = !future.length;
+  $('revert').disabled = draft === first && !state.title;
 }
 
 /* ---- settings ---- */
@@ -283,33 +287,112 @@ async function drawThumbnails() {
 
 /* ---- editing ---- */
 
-const editor = new Editor($('editor'), (sections, key) => {
+const step = () => ({ draft: current().draft, title: state.title });
+/* Before a change: what there was goes on the way back. One `key` within two seconds is one step. */
+function remember(key) {
   const entry = current();
   const now = Date.now();
-  if (!key || key !== entry.key || now - entry.at > 2000) entry.past = [...entry.past.slice(-99), entry.draft];
-  Object.assign(entry, { key, at: now, draft: { ...entry.draft, sections } });
+  if (!key || key !== entry.key || now - entry.at > 2000) entry.past = [...entry.past.slice(-99), step()];
+  Object.assign(entry, { key, at: now, future: [] });
+}
+const refreshSoon = () => {
   outdated();
   showHistory();
   clearTimeout(typing);
   typing = setTimeout(() => { typing = null; work.refresh(); }, 350);
-});
-const editing = () => document.querySelector('.workspace').hasAttribute('data-editing');
-
-function setEditing(on) {
-  document.querySelector('.workspace').toggleAttribute('data-editing', on);
-  $('edit').textContent = on ? 'Done editing' : 'Edit document';
-  $('edit').classList.toggle('primary', on);
-  $('edit').classList.toggle('quiet', !on);
-  if (on) { editor.show(current().draft.sections); $('editor').focus({ preventScroll: true }); } else if (state.conversation) { prepare(); drawThumbnails(); }
-}
-$('edit').onclick = () => setEditing(!editing());
-const restore = (draft, past) => {
-  Object.assign(current(), { draft, past, key: null });
-  showHistory();
-  changeDocument();
 };
-$('undo').onclick = () => { const { past } = current(); restore(past[past.length - 1], past.slice(0, -1)); };
-$('revert').onclick = () => { const { draft, first, past } = current(); restore(first, [...past, draft]); };
+const editor = new Editor($('editor'), (sections, key) => {
+  remember(key);
+  current().draft = { ...current().draft, sections };
+  refreshSoon();
+});
+const workspace = document.querySelector('.workspace');
+const editing = () => workspace.hasAttribute('data-editing');
+const inList = () => workspace.dataset.editing === 'list';
+
+const say = (text) => { $('edit-hint').textContent = text; };
+const pagesDraft = {
+  sections: () => current().draft.sections,
+  title,
+  apply(sections, { join = false } = {}) { // join: part of the step before, as when new text gets its words
+    if (!join) remember(null);
+    current().draft = { ...current().draft, sections };
+    changeDocument();
+  },
+  discard() { const past = [...current().past]; const last = past.pop(); if (last) restore(last, past, current().future); },
+  setTitle(text) { remember(null); state.title = text.trim() || 'Untitled document'; changeDocument(); },
+  engine: loadEngine,
+  async addPicture(file) {
+    const image = await readPicture(file);
+    const src = `picture:${++pictures}`;
+    state.conversation.images.set(src, image);
+    if (!state.settings.images) { state.settings = { ...state.settings, images: true }; showSettings(); }
+    return src;
+  },
+  say
+};
+let pictures = 0;
+
+async function setEditing(on, how = 'page') {
+  const was = editing();
+  if (pageEditor && was) pageEditor.stop();
+  if (on) workspace.dataset.editing = how; else delete workspace.dataset.editing;
+  say('');
+  if (on) {
+    $('edit-as').textContent = how === 'page' ? 'Edit as a list' : 'Edit on the pages';
+    if (how === 'list') { say('Uncheck a section to leave it out. Fields use Markdown: **bold**, *italic*.'); editor.show(current().draft.sections); $('editor').focus({ preventScroll: true }); if (!was) work.refresh(); return; }
+    say('Click any part of the page to change it.');
+    try {
+      const { ADD, PageEditor } = await import('./page-editor.js');
+      if (!pageEditor) {
+        pageEditor = new PageEditor({ viewer: work.viewers[0], tools: $('part-tools'), draft: pagesDraft });
+        $('add-items').append(...Object.entries(ADD).map(([what, textContent]) => make('button', { type: 'button', textContent, onclick: () => { closeMenus(); pageEditor.add(what); } })));
+      }
+      if (inList() || !editing()) return;
+      await work.refresh();
+      if (!inList() && editing()) { pageEditor.start(); const first = $('work-viewer').querySelector('.area'); if (first && document.activeElement === document.body) first.focus({ preventScroll: true }); }
+    } catch (err) { console.warn(err); setEditing(true, 'list'); }
+  } else if (was && state.conversation) {
+    work.refresh().then(prepare);
+    drawThumbnails();
+    $('edit').focus({ preventScroll: true });
+  }
+}
+$('edit').onclick = () => setEditing(true);
+$('edit-done').onclick = () => setEditing(false);
+$('edit-as').onclick = () => { closeMenus(); setEditing(true, inList() ? 'page' : 'list'); };
+
+const closeMenus = () => { for (const menu of document.querySelectorAll('.menu[open]')) menu.open = false; };
+addEventListener('pointerdown', (event) => { for (const menu of document.querySelectorAll('.menu[open]')) if (!menu.contains(event.target)) menu.open = false; });
+for (const menu of document.querySelectorAll('.menu')) {
+  menu.onkeydown = (event) => { if (event.key === 'Escape') { menu.open = false; menu.firstElementChild.focus(); } };
+  menu.addEventListener('focusout', (event) => { if (event.relatedTarget && !menu.contains(event.relatedTarget)) menu.open = false; });
+}
+
+const restore = (to, past, future) => {
+  Object.assign(current(), { draft: to.draft, past, future, key: null });
+  state.title = to.title;
+  changeDocument();
+  showHistory();
+};
+function goBack() {
+  if (pageEditor) pageEditor.close();
+  const { past, future } = current();
+  if (past.length) restore(past[past.length - 1], past.slice(0, -1), [...future, step()]);
+}
+function goForward() {
+  if (pageEditor) pageEditor.close();
+  const { past, future } = current();
+  if (future.length) restore(future[future.length - 1], [...past, step()], future.slice(0, -1));
+}
+$('undo').onclick = goBack;
+$('redo').onclick = goForward;
+$('revert').onclick = () => { closeMenus(); if (pageEditor) pageEditor.close(); const { first, past } = current(); restore({ draft: first, title: null }, [...past, step()], []); };
+addEventListener('keydown', (event) => {
+  if (!editing() || !(event.ctrlKey || event.metaKey) || event.altKey || event.target.closest('input,textarea') || !/^[zy]$/i.test(event.key)) return;
+  event.preventDefault();
+  if (event.key.toLowerCase() === 'y' || event.shiftKey) goForward(); else goBack();
+});
 addEventListener('beforeunload', (event) => { if (edited()) event.preventDefault(); });
 
 
@@ -321,7 +404,7 @@ function reveal(label) {
 
 $('formats').append(...FORMATS.map((format) => make('label', { className: 'format' },
   make('input', { type: 'radio', name: 'format', value: format.id, onchange: () => setFormat(format) }),
-  make('strong', { textContent: format.name }), make('span', { textContent: format.use }))));
+  make('strong', { textContent: format.name }))));
 
 function setFormat(format) {
   state.format = format;
@@ -558,7 +641,7 @@ async function importFrom(read, start = {}) {
     if (adding) for (const [src, image] of state.conversation.images) images.set(src, image);
     else releaseImages();
     Object.assign(state, { sources, conversation: { ...details, images }, title: adding ? state.title : null, drafts: new Map() });
-    if (start.draft) state.drafts.set(start.purpose.id, { draft: start.draft, first: start.draft, past: [] });
+    if (start.draft) state.drafts.set(start.purpose.id, { draft: start.draft, first: start.draft, past: [], future: [] });
     if (start.theme) setTheme(start.theme);
     if ('purpose' in start) setPurpose(start.purpose);
     showSources();
@@ -644,12 +727,11 @@ $('restart').onclick = async () => {
 let typing;
 $('title').oninput = $('edit-title').oninput = (event) => {
   const { value } = event.target;
+  remember('title');
   for (const id of ['title', 'edit-title']) if ($(id) !== event.target) $(id).value = value;
   state.title = value.trim() || 'Untitled document';
   $('work-title').textContent = state.title;
-  outdated();
-  clearTimeout(typing);
-  typing = setTimeout(() => { typing = null; work.refresh(); }, 350);
+  refreshSoon();
 };
 
 /* ---- preview ---- */

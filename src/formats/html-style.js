@@ -110,6 +110,7 @@ ${theme.table === 'grid' ? 'th,td{border-right-width:.6pt}th:first-child,td:firs
     : theme.table === 'soft' ? `th,td{border-width:0}th{background:none;color:#${accent}}thead tr{background:#${band}}thead tr,tbody tr{border-radius:${Math.round(radius * 0.6)}pt}tbody tr:nth-child(even){background:#${tint}}th{padding-block:7pt}td{padding-block:6.5pt}td code{background:none!important;padding:0!important}`
     : `th{border-top:1.1pt solid #${soft}}tbody tr:last-child td{border-bottom:1.1pt solid #${soft}}${theme.head === 'plain' ? 'th{background:none}th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}' : ''}`}
 ${theme.head === 'fill' ? `th{background:#${accent};color:#fff;border-color:#${accent}}` : ''}
+td:empty::before{content:"\\200b"}
 [dir=rtl]{text-align:right}
 .right{text-align:right}.center{text-align:center}
 
@@ -121,7 +122,7 @@ ${theme.head === 'fill' ? `th{background:#${accent};color:#fff;border-color:#${a
 .equation .katex-display>.katex>.katex-html>.tag{position:relative;display:inline-block;margin-left:2em}
 p .katex,li .katex,td .katex{white-space:normal}
 
-figure{text-align:center}
+figure{text-align:center}figure.left{text-align:left}figure.right{text-align:right}
 img{max-width:100%;max-height:${Math.round((page.height - page.top - page.bottom) * 0.72)}pt;width:auto;height:auto;object-fit:contain;vertical-align:middle}
 img.photo{max-height:190pt}
 td img{max-height:140pt}

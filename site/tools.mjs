@@ -5,7 +5,6 @@
  *   words      what people may search for that the name and the description do not say
  *   blob       the page shows pictures from the visitor's own files
  *   pick       shown on the start page before anybody searches
- *   fresh      marked as new; remove it from older tools when you add one
  *
  * The tools with an `ui` are small pages of their own (src/tools/). The others are the document exporter, set up for
  * one use (landing.mjs). */
@@ -64,7 +63,7 @@ const LOCKED = ['Why is my PDF refused as protected?', 'It has a password or a r
 
 const SMALL = [
   {
-    path: '/pdf-merger', name: 'PDF merger', use: 'Several PDF files in one, in your order', category: 'pdf', pick: true, fresh: true,
+    path: '/pdf-merger', name: 'PDF merger', use: 'Several PDF files in one, in your order', category: 'pdf', pick: true,
     words: 'combine join merge concatenate append pdf files together',
     title: 'PDF merger that keeps links and bookmarks | Exportly',
     description: 'Merge PDF files in the order you choose. Links, bookmarks and form fields keep working, and the files are never uploaded. Free, with no account.',
@@ -95,7 +94,7 @@ const SMALL = [
     related: ['/pdf-splitter', '/pdf-compressor', '/images-to-pdf', '/chatgpt-to-pdf']
   },
   {
-    path: '/pdf-splitter', name: 'PDF splitter', use: 'Take pages out, or cut a PDF into parts', category: 'pdf', fresh: true,
+    path: '/pdf-splitter', name: 'PDF splitter', use: 'Take pages out, or cut a PDF into parts', category: 'pdf',
     words: 'split extract pages separate cut remove delete reorder pdf',
     title: 'PDF splitter: take out pages or cut into parts | Exportly',
     description: 'Take pages out of a PDF or cut it into several files, by page numbers or every few pages. It happens in your browser, so the file is not uploaded.',
@@ -128,7 +127,7 @@ const SMALL = [
     related: ['/pdf-merger', '/pdf-compressor', '/images-to-pdf', '/word-counter']
   },
   {
-    path: '/pdf-compressor', name: 'PDF compressor', use: 'A smaller PDF for email and uploads', category: 'pdf', pick: true, fresh: true,
+    path: '/pdf-compressor', name: 'PDF compressor', use: 'A smaller PDF for email and uploads', category: 'pdf', pick: true,
     words: 'compress reduce size shrink optimise smaller email upload limit pdf',
     title: 'PDF compressor that says what it changes | Exportly',
     description: 'Make a PDF smaller for email or an upload form. Choose how much picture quality to give up, or change nothing you can see. Your file is not uploaded.',
@@ -159,7 +158,7 @@ const SMALL = [
     related: ['/pdf-merger', '/pdf-splitter', '/images-to-pdf', '/ai-to-pdf']
   },
   {
-    path: '/images-to-pdf', name: 'Images to PDF', use: 'Photos and scans as the pages of one PDF', category: 'pdf', fresh: true,
+    path: '/images-to-pdf', name: 'Images to PDF', use: 'Photos and scans as the pages of one PDF', category: 'pdf',
     words: 'jpg jpeg png webp heic photo picture scan convert to pdf',
     title: 'Images to PDF: JPG and PNG in full quality | Exportly',
     description: 'Turn JPG, PNG and WebP pictures into one PDF, in your order. JPEG photos go in without losing quality, and no picture is uploaded.',

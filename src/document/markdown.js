@@ -8,7 +8,7 @@
  *
  * `inline`, `head[n]` and `rows[n][m]` are token arrays, see inline.js. */
 import { chartName, readChart } from './chart.js';
-import { parseInline, splitRow } from './inline.js';
+import { lookOf, parseInline, splitRow } from './inline.js';
 
 const MAX_DEPTH = 12;
 const FENCE = /^\s*(`{3,}(?=[^`]*$)|~{3,})\s*(.*)$/;
@@ -38,7 +38,7 @@ function readFence(lines, start) {
   const end = found < 0 ? lines.length : found;
   const indent = indentOf(lines[start]); // the fence's own indentation is not part of the code
   const text = lines.slice(start + 1, end).map((line) => line.slice(Math.min(indent, indentOf(line)))).join('\n');
-  return { block: { type: 'code', lang: info.trim().split(/[\s{]/)[0].toLowerCase(), text }, next: end + 1 };
+  return { block: { type: 'code', lang: info.trim().split(/[\s{]/)[0].toLowerCase(), text }, info, next: end + 1 };
 }
 
 /* \[ … \], $$ … $$ or a bare environment, on one line or several. */
@@ -146,17 +146,18 @@ export function paragraphs(tokens) {
 }
 
 /* A chart is a picture that is made from its data. */
-function chartOf(block) {
+function chartOf(block, info) {
   const chart = block.lang === 'chart' ? readChart(block.text) : null;
-  return chart && chart.drawn ? { type: 'image', src: `chart:${block.text}`, alt: chartName(chart) } : block;
+  return chart && chart.drawn ? { type: 'image', src: `chart:${block.text}`, alt: chartName(chart), ...lookOf(info.trim().slice(5).trim()) } : block;
 }
 
-/* onRead(from, to, block), if given, hears which lines each top-level block came from. */
+/* onRead(from, to, block, all), if given, hears which lines each top-level block came from. A paragraph
+ * with pictures in it is several blocks: then `block` is the paragraph and `all` has its parts. */
 function parseBlocks(lines, depth, onRead) {
   const blocks = [];
   let i = 0;
   let from = 0;
-  const heard = () => { if (onRead && blocks.length) onRead(from, i, blocks[blocks.length - 1]); };
+  const heard = () => { if (onRead && blocks.length) onRead(from, i, blocks[blocks.length - 1], blocks.slice(-1)); };
   while (i < lines.length) {
     const line = lines[i];
     from = i;
@@ -165,7 +166,7 @@ function parseBlocks(lines, depth, onRead) {
       const heading = HEADING.exec(line);
       const read = FENCE.test(line) ? readFence(lines, i) : isTable(lines, i) ? readTable(lines, i)
         : !RULE.test(line) && ITEM.test(line) ? readList(lines, i, depth) : readMath(lines, i);
-      if (read) { blocks.push(read.block.type === 'code' ? chartOf(read.block) : read.block); i = read.next; heard(); continue; }
+      if (read) { blocks.push(read.block.type === 'code' ? chartOf(read.block, read.info) : read.block); i = read.next; heard(); continue; }
       if (heading) { blocks.push({ type: 'heading', level: heading[1].length, inline: parseInline(heading[2]) }); i++; heard(); continue; }
       if (RULE.test(line)) { blocks.push({ type: 'rule' }); i++; heard(); continue; }
       if (/^\s*>/.test(line)) {
@@ -184,7 +185,7 @@ function parseBlocks(lines, depth, onRead) {
     }
     const read = paragraphs(parseInline(text));
     blocks.push(...read);
-    if (onRead && read.length) onRead(from, i, read.length > 1 ? { type: 'paragraph' } : read[0]);
+    if (onRead && read.length) onRead(from, i, read.length > 1 ? { type: 'paragraph' } : read[0], read);
   }
   return blocks;
 }
@@ -203,8 +204,8 @@ export function splitMarkdown(text) {
   return out;
 }
 
-export function parseMarkdown(text) {
-  return parseBlocks(String(text).replace(/\r\n?/g, '\n').split('\n').map(untab), 0);
+export function parseMarkdown(text, onRead) {
+  return parseBlocks(String(text).replace(/\r\n?/g, '\n').split('\n').map(untab), 0, onRead);
 }
 
 /* What a person typed is shown as typed: line breaks and spaces stay,

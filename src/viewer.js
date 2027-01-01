@@ -14,9 +14,11 @@ export class Viewer {
     new ResizeObserver(() => this.sheets.filter((sheet) => sheet.near).forEach((sheet) => this.paint(sheet))).observe(element);
   }
 
-  /* Keeps the reading position when only the style changes. */
+  /* Keeps the reading position: the very place while the pages stay the same size, as in editing. */
   show(model, laid, paintPage) {
     const { element } = this;
+    const shape = this.model && this.model.theme.page;
+    const exact = shape && shape.width === model.theme.page.width && shape.height === model.theme.page.height ? element.scrollTop : null;
     const position = element.scrollHeight > element.clientHeight ? element.scrollTop / element.scrollHeight : 0;
     this.observer.disconnect();
     this.model = model;
@@ -35,8 +37,13 @@ export class Viewer {
       return sheet;
     });
     element.replaceChildren(...this.sheets);
-    element.scrollTop = position * element.scrollHeight;
+    element.scrollTop = exact ?? position * element.scrollHeight;
+    const view = element.getBoundingClientRect();
     if (this.sheets[0]) this.paint(this.sheets[0]);
+    for (const sheet of this.sheets) { // what is in sight is painted at once, so that nothing flashes
+      const box = sheet.getBoundingClientRect();
+      if (box.bottom > view.top && box.top < view.bottom) this.paint(sheet);
+    }
     this.sheets.forEach((sheet) => this.observer.observe(sheet));
   }
 
